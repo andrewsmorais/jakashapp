@@ -6,6 +6,7 @@ import { useSupabase } from "@/lib/useSupabase";
 import { PLANS, canonicalPlan, planPrice, type PlanId } from "@/lib/plans";
 import { PlanPicker } from "@/components/PlanPicker";
 import { formatDateBR } from "@/lib/format";
+import { dateBR, grantIsLive, type GrantRow } from "@/lib/accessGrants";
 import { useIsNative } from "@/lib/useIsNative";
 import { IOS_IAP_ENABLED } from "@/lib/native";
 import { MANAGE_SUBSCRIPTIONS_URL } from "@/lib/nativePurchases";
@@ -34,10 +35,14 @@ export default function PlanosPage() {
   const [tab, setTab] = useState<"sub" | "plans">("sub");
   const [profile, setProfile] = useState<Profile | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [grant, setGrant] = useState<GrantRow | null>(null);
 
   async function load() {
     const { data } = await supabase.from("profiles").select("subscription_status,subscription_plan,subscription_expires_at").maybeSingle();
     setProfile(data as Profile | null);
+    // Acesso cortesia liberado pelo dono (a pessoa só lê a própria linha).
+    const g = await supabase.from("access_grants").select("kind,expires_at,revoked_at").maybeSingle();
+    setGrant(!g.error && grantIsLive(g.data as GrantRow | null) ? (g.data as GrantRow) : null);
     const info = await fetch("/api/plan", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     setPlanInfo({ billingProvider: info?.billingProvider === "apple" ? "apple" : null });
   }
@@ -76,6 +81,11 @@ export default function PlanosPage() {
               <p className="text-sm text-sky-700 dark:text-sky-300 bg-sky-500/10 rounded-2xl p-4 mt-4">
                 Seu período de teste está ativo até {formatDateBR(profile.subscription_expires_at.slice(0, 10))}.
                 {" "}Se não cancelar antes, a cobrança começa no fim do teste, pela sua conta Apple.
+              </p>
+            )}
+            {grant && (
+              <p className="text-sm text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 rounded-2xl p-4 mt-4">
+                Você tem acesso cortesia ao Jakash{grant.expires_at ? ` até ${formatDateBR(dateBR(grant.expires_at))}` : ", sem prazo para acabar"}. Não há cobrança.
               </p>
             )}
             {planKey && (

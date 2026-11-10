@@ -7,3 +7,5 @@
   ontem/anteontem/dia da semana, empresa, categoria, vários itens, validação do rascunho da IA. Não usa rede nem banco.
 - `npm run test:nota` (= `npx tsx --tsconfig tsconfig.json tests/mei-nota.test.ts`) — ficha da nota fiscal do MEI: CPF/CNPJ (inclusive CNPJ alfanumérico), formatos de CEP, cTribNac, NBS, NCM e CFOP,
   ficha de serviço (NFS-e) e de produto (NF-e), lista de pendências com link para corrigir, texto de "Copiar tudo" e formulários do catálogo. Não usa rede nem banco.
+- `npm run test:access` (= `npx tsx --tsconfig tsconfig.json tests/access-grants.test.ts`) — acesso cortesia do Painel do dono: vitalício x mensal, datas no horário de Brasília,
+  validação do pedido (e-mail, prazo de no máximo 5 anos), como o acesso entra na regra de assinatura e o e-mail de criar senha (conteúdo escapado). Não usa rede nem banco.

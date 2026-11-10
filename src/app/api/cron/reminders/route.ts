@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { timingSafeEqual } from 'crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { liveGrantUserIds } from '@/lib/accessGrants';
 import { addDays, type CardCfg } from '@/lib/cards';
 import { brl } from '@/lib/format';
 import {
@@ -90,14 +91,20 @@ export async function GET(request: Request) {
     const now = Date.now();
 
     // 1. Quem pode receber: notificações ligadas, assinatura em dia (ou teste ainda válido) e ao menos um canal utilizável.
-    const profiles = (await readAll<Prof>((from, to) =>
-      admin.from('profiles')
-        .select('id,full_name,notify_email,notify_push,notify_when,subscription_status,subscription_expires_at,usage_type')
+    const COLS = 'id,full_name,notify_email,notify_push,notify_when,subscription_status,subscription_expires_at,usage_type';
+    const subscribed = (await readAll<Prof>((from, to) =>
+      admin.from('profiles').select(COLS)
         .eq('notify_enabled', true).in('subscription_status', ACTIVE_STATUS).order('id').range(from, to)
-    )).filter((p) => {
-      if (p.subscription_status === 'trial' && p.subscription_expires_at && new Date(p.subscription_expires_at).getTime() < now) return false;
-      return (channelsOn.push && p.notify_push) || (channelsOn.email && p.notify_email);
-    });
+    )).filter((p) => !(p.subscription_status === 'trial' && p.subscription_expires_at && new Date(p.subscription_expires_at).getTime() < now));
+    // Acesso cortesia do dono (sem assinatura) também recebe lembretes.
+    const seen = new Set(subscribed.map((p) => p.id));
+    const grantIds = (await liveGrantUserIds(admin)).filter((id) => !seen.has(id));
+    const courtesy: Prof[] = [];
+    for (let i = 0; i < grantIds.length; i += 200) {
+      const { data } = await admin.from('profiles').select(COLS).eq('notify_enabled', true).in('id', grantIds.slice(i, i + 200));
+      courtesy.push(...((data ?? []) as Prof[]));
+    }
+    const profiles = subscribed.concat(courtesy).filter((p) => (channelsOn.push && p.notify_push) || (channelsOn.email && p.notify_email));
 
     const counts: Counts = { push: { sent: 0, failed: 0 }, email: { sent: 0, failed: 0 } };
     if (profiles.length === 0) return NextResponse.json({ ok: true, eligible: 0, counts });

@@ -7,6 +7,7 @@ import { BackTitle, Card, Empty, ErrorNote } from "@/components/ui/page";
 import { KpiCard } from "@/components/admin/KpiCard";
 import { CustomersChart, RevenueChart } from "@/components/admin/AdminCharts";
 import { CostsForm } from "@/components/admin/CostsForm";
+import { AccessGrants } from "@/components/admin/AccessGrants";
 import { PeriodPicker } from "@/components/admin/PeriodPicker";
 import { brl } from "@/lib/format";
 import type { CostRow, Dashboard } from "@/lib/adminMetrics";
@@ -55,6 +56,8 @@ export default function AdminPage() {
     <div className="max-w-5xl mx-auto pb-20 space-y-6">
       <BackTitle title="Painel do dono" subtitle="Métricas do Jakash. Só você vê esta página." />
       <ErrorNote message={error} />
+
+      <AccessGrants />
 
       {data && cur && (
         <>

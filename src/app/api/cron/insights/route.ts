@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { timingSafeEqual } from 'crypto';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { liveGrantUserIds } from '@/lib/accessGrants';
 import { todayInSaoPaulo } from '@/lib/reminders';
 import { ELIGIBLE_STATUS, generateInsight, insightMonthFor, planAllows } from '@/lib/insightsServer';
 
@@ -47,6 +48,11 @@ export async function GET(request: Request) {
       if (error) throw new Error(error.message);
       (data ?? []).forEach((p) => { if (!done.has(p.id) && planAllows(p) && todo.length < MAX_PER_RUN) todo.push(p.id); });
       if (!data || data.length < PAGE) break;
+    }
+    // Acesso cortesia do dono (sem assinatura) também ganha o resumo do mês.
+    for (const id of await liveGrantUserIds(admin)) {
+      if (todo.length >= MAX_PER_RUN) break;
+      if (!done.has(id) && !todo.includes(id)) todo.push(id);
     }
 
     let generated = 0, skipped = 0, timedOut = false;

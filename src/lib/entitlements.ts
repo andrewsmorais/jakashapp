@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { liveGrant, type GrantKind } from '@/lib/accessGrants';
 
 // Status que podem dar acesso (cada um com sua regra de prazo em isLiveStatus).
 export const LIVE_STATUS = ['trial', 'active', 'past_due'];
@@ -12,6 +13,8 @@ export type Entitlement = {
   expiresAt: string | null;
   // true quando o acesso vem da assinatura de quem convidou (gestão compartilhada).
   viaOwner: boolean;
+  // Preenchido quando o acesso é cortesia do dono (sem assinatura).
+  courtesy?: GrantKind;
 };
 
 type ProfileRow = { subscription_status: string | null; subscription_plan: string | null; subscription_expires_at: string | null; is_admin?: boolean | null };
@@ -41,6 +44,11 @@ export async function getEntitlement(admin: SupabaseClient, userId: string): Pro
   if (own.is_admin === true) return { plan: own.subscription_plan ?? 'mensal', status: 'active', expiresAt: null, viaOwner: false };
   const ownEnt: Entitlement = { plan: own.subscription_plan, status: own.subscription_status, expiresAt: own.subscription_expires_at, viaOwner: false };
   if (isLive(own)) return ownEnt;
+
+  // Acesso cortesia dado pelo dono (Painel do dono). Vitalício = 'active' sem data; mensal = vale até a data exata
+  // (status 'trial' para não ganhar a folga de 3 dias da renovação da Apple). Limite de IA igual ao do Mensal.
+  const grant = await liveGrant(admin, userId);
+  if (grant) return { plan: 'mensal', status: grant.expires_at ? 'trial' : 'active', expiresAt: grant.expires_at, viaOwner: false, courtesy: grant.kind };
 
   const { data: link } = await admin.from('partnerships').select('owner_id').eq('partner_id', userId).eq('status', 'accepted').maybeSingle();
   if (link?.owner_id) {
