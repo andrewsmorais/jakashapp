@@ -52,6 +52,8 @@ export async function GET() {
 
 export async function POST(request: Request) {
   if (crossSite(request)) return json({ error: 'Pedido recusado.' }, 403);
+  // Só JSON: um formulário de outro site não consegue mandar esse tipo sem o navegador barrar.
+  if (!(request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json')) return json({ error: 'Pedido recusado.' }, 415);
   const auth = await requireAdmin();
   if (!auth.ok) return auth.response;
   const parsed = body.safeParse(await request.json().catch(() => null));
