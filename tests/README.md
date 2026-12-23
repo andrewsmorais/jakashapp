@@ -1,5 +1,6 @@
 # Testes
 
+- `npm run test:cnpj` — leitura da consulta de CNPJ e escolha da atividade pelo CNAE. Não usa rede.
 - `npm run test:impostos` — calculadora do Simples Nacional (anexos, faixas, Fator R), DAS do MEI e painel de juros. Não usa rede nem banco.
 - `npm run test:ios` (= `npx tsx --tsconfig tsconfig.json tests/ios-app.test.ts`) — leitura do JWS da Apple, estado da assinatura -> perfil,
   regras de aceite da compra, planos (Pessoal e Empresarial; `familia` antigo vale como `cpf`), JWT do APNs e da App Store Server API, detecção do app pelo User-Agent e validação do `next` de `/auth/native`.

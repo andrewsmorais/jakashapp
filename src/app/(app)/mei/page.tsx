@@ -6,6 +6,7 @@ import { AlertTriangle, CalendarClock, FileText, Users, ClipboardCheck, Calculat
 import { useSupabase } from "@/lib/useSupabase";
 import { useUsageType } from "@/lib/useUsageType";
 import { brl, formatDateBR, parseMoney, todayISO } from "@/lib/format";
+import type { CnpjData } from "@/lib/cnpj";
 import {
   ACTIVITY_LABEL, EMPTY_SUMMARY, MEI_DEFAULT_LIMIT, dasDueDate, limitForYear, limitStatus, meiObligations, monthlySeries, planLimit, profitSummary,
   projectYearRevenue, reportMonthFor, toSummary, type MeiActivity, type YearSummary,
@@ -41,6 +42,10 @@ export default function MeiPage() {
   const [note, setNote] = useState<string | null>(null);
   const [form, setForm] = useState({ business_name: "", business_cnpj: "", mei_activity: "servicos" as MeiActivity, mei_opened_on: "", mei_annual_limit: String(MEI_DEFAULT_LIMIT) });
 
+  const [found, setFound] = useState<CnpjData | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [cnpjError, setCnpjError] = useState<string | null>(null);
+
   const load = useCallback(async () => {
     const [p, m, b, ys] = await Promise.all([
       supabase.from("profiles").select("full_name,business_name,business_cnpj,mei_activity,mei_opened_on,mei_annual_limit,pix_key,pix_key_type,pix_name,pix_city").eq("id", userId!).maybeSingle(),
@@ -74,6 +79,24 @@ export default function MeiPage() {
 
   const flash = (t: string) => { setNote(t); setTimeout(() => setNote(null), 3000); };
 
+  async function searchCnpj() {
+    setCnpjError(null);
+    setFound(null);
+    setSearching(true);
+    try {
+      const res = await fetch(`/api/cnpj?cnpj=${encodeURIComponent(form.business_cnpj)}`);
+      const json = (await res.json()) as { data?: CnpjData; error?: string };
+      if (!res.ok || !json.data) { setCnpjError(json.error ?? "Não foi possível consultar o CNPJ."); return; }
+      const d = json.data;
+      setFound(d);
+      setForm((f) => ({ ...f, business_name: d.business_name, mei_activity: d.mei_activity, mei_opened_on: d.mei_opened_on || f.mei_opened_on }));
+    } catch {
+      setCnpjError("Sem conexão para consultar o CNPJ.");
+    } finally {
+      setSearching(false);
+    }
+  }
+
   async function saveProfile(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -82,6 +105,11 @@ export default function MeiPage() {
     const { error: err } = await supabase.from("profiles").update({
       business_name: form.business_name.trim() || null, business_cnpj: form.business_cnpj.trim() || null, mei_activity: form.mei_activity,
       mei_opened_on: form.mei_opened_on || null, mei_annual_limit: limit,
+      // Endereço vindo da consulta do CNPJ (usado na ficha da nota). Sem consulta, não mexe no que já está salvo.
+      ...(found ? {
+        business_municipio: found.business_municipio || null, business_uf: found.business_uf || null,
+        business_cep: found.business_cep || null, business_address: found.business_address || null,
+      } : {}),
     }).eq("id", userId!);
     if (err) setError("Não foi possível salvar."); else { flash("Dados salvos."); load(); }
   }
@@ -328,7 +356,21 @@ export default function MeiPage() {
         <h2 className="font-extrabold text-lg mb-3">Dados do MEI</h2>
         <form onSubmit={saveProfile} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div><Label>Nome da empresa</Label><input className={inputCls} maxLength={120} value={form.business_name} onChange={(e) => setForm({ ...form, business_name: e.target.value })} /></div>
-          <div><Label>CNPJ</Label><input className={inputCls} maxLength={20} value={form.business_cnpj} onChange={(e) => setForm({ ...form, business_cnpj: e.target.value })} placeholder="00.000.000/0000-00" /></div>
+          <div><Label>CNPJ</Label><input className={inputCls} maxLength={20} value={form.business_cnpj} onChange={(e) => { setFound(null); setForm({ ...form, business_cnpj: e.target.value }); }} placeholder="00.000.000/0000-00" />
+            <button type="button" className={btnGhostCls + " mt-2"} onClick={searchCnpj} disabled={searching || !form.business_cnpj.trim()}>{searching ? "Buscando..." : "Buscar dados pelo CNPJ"}</button></div>
+          {(cnpjError || found) && (
+            <div className="sm:col-span-2 text-sm" role="status">
+              <ErrorNote message={cnpjError} />
+              {found && (
+                <div className="rounded-2xl bg-brand-dark/5 dark:bg-[#1E1E1E] p-3">
+                  <p className="font-bold">Encontrado{found.situacao ? ` (situação: ${found.situacao})` : ""}. Confira e toque em Salvar.</p>
+                  {found.cnae && <p className="text-xs text-gray-500 mt-1">Atividade: {found.cnae}</p>}
+                  {found.business_municipio && <p className="text-xs text-gray-500">{found.business_municipio} - {found.business_uf}</p>}
+                  {found.isMei === false && <p className="text-xs text-amber-700 dark:text-amber-300 mt-1">Este CNPJ não aparece como MEI. Os valores de DAS do app são para MEI: confira com seu contador.</p>}
+                </div>
+              )}
+            </div>
+          )}
           <div><Label>Atividade principal</Label>
             <select className={inputCls} value={form.mei_activity} onChange={(e) => setForm({ ...form, mei_activity: e.target.value as MeiActivity })}>
               {(Object.keys(ACTIVITY_LABEL) as MeiActivity[]).map((k) => <option key={k} value={k}>{ACTIVITY_LABEL[k]}</option>)}

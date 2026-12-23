@@ -18,6 +18,8 @@
     "test:suppliers": "tsx --tsconfig tsconfig.json tests/mei-suppliers.test.ts",
     "test:nota": "tsx --tsconfig tsconfig.json tests/mei-nota.test.ts",
     "test:security": "tsx --tsconfig tsconfig.json tests/security-fixes.test.ts",
+    "test:cnpj": "tsx --tsconfig tsconfig.json tests/cnpj.test.ts",
+    "test:impostos": "tsx --tsconfig tsconfig.json tests/impostos-juros.test.ts",
     "test:access": "tsx --tsconfig tsconfig.json tests/access-grants.test.ts"
   },
   "dependencies": {
