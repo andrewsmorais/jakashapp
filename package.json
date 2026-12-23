@@ -21,6 +21,7 @@
     "test:nfse": "tsx --tsconfig tsconfig.json tests/nfse.test.ts && tsx --tsconfig tsconfig.json tests/nfse-emit.test.ts",
     "test:cert": "tsx --tsconfig tsconfig.json tests/cert-vault.test.ts",
     "test:cnpj": "tsx --tsconfig tsconfig.json tests/cnpj.test.ts",
+    "test:diagnostico": "tsx --tsconfig tsconfig.json tests/diagnostico.test.ts",
     "test:impostos": "tsx --tsconfig tsconfig.json tests/impostos-juros.test.ts",
     "test:access": "tsx --tsconfig tsconfig.json tests/access-grants.test.ts"
   },
@@ -41,6 +42,7 @@
     "@capgo/native-purchases": "^8.9.6",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.117.3",
+    "@xmldom/xmldom": "^0.9.12",
     "clsx": "^2.1.1",
     "decimal.js": "^10.6.0",
     "jszip": "^3.10.1",
@@ -49,6 +51,7 @@
     "next-themes": "^0.4.6",
     "node-forge": "^1.4.5",
     "openai": "^7.30.0",
+    "pdf-lib": "^1.17.1",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

@@ -170,19 +170,21 @@ export default function NotaPage() {
 
   return (
     <div className="max-w-3xl mx-auto pb-20 space-y-6">
-      <BackTitle title="Ficha da nota fiscal" subtitle="Todos os dados que o emissor oficial pede, na ordem das telas dele e prontos para copiar. O Jakash não emite a nota." href="/mei" />
+      <BackTitle title="Ficha da nota fiscal" subtitle={isAdmin && kind === "servico" ? "Preencha, confira e emita a nota aqui mesmo." : "Todos os dados que o emissor oficial pede, na ordem das telas dele e prontos para copiar. O Jakash não emite a nota."} href="/mei" />
       <ErrorNote message={error} />
       {note && <p className="text-sm font-bold text-emerald-600">{note}</p>}
 
-      <Card className="!bg-blue-50 dark:!bg-blue-500/10">
-        <div className="flex items-start gap-2">
-          <Info size={18} className="shrink-0 mt-0.5 text-blue-600 dark:text-blue-400" />
-          <p className="text-sm text-blue-800 dark:text-blue-200">
-            O Jakash <span className="font-bold">não emite nota fiscal</span> e não se conecta a nenhum sistema fiscal. Você monta a ficha aqui, abre o emissor oficial
-            (o Emissor Nacional para serviços, o da SEFAZ do seu estado para produtos) e copia os campos. O Emissor Nacional é gratuito para o MEI.
-          </p>
-        </div>
-      </Card>
+      {!(isAdmin && kind === "servico") && (
+        <Card className="!bg-blue-50 dark:!bg-blue-500/10">
+          <div className="flex items-start gap-2">
+            <Info size={18} className="shrink-0 mt-0.5 text-blue-600 dark:text-blue-400" />
+            <p className="text-sm text-blue-800 dark:text-blue-200">
+              O Jakash <span className="font-bold">não emite nota fiscal</span> e não se conecta a nenhum sistema fiscal. Você monta a ficha aqui, abre o emissor oficial
+              (o Emissor Nacional para serviços, o da SEFAZ do seu estado para produtos) e copia os campos. O Emissor Nacional é gratuito para o MEI.
+            </p>
+          </div>
+        </Card>
+      )}
 
       <div className="flex gap-2" role="tablist">
         {([["servico", "Serviço (NFS-e)"], ["produto", "Produto (NF-e)"]] as const).map(([k, label]) => (
@@ -300,7 +302,7 @@ export default function NotaPage() {
             </Card>
           )}
 
-          <FichaView ficha={ficha} generatedOn={today} />
+          <FichaView ficha={ficha} generatedOn={today} emitsInApp={isAdmin && kind === "servico"} />
 
           {isAdmin && kind === "servico" && (
             <NfseEmitter ready={ficha.ready} input={{

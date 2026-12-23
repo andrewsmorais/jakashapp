@@ -8,7 +8,8 @@ import { gunzipSync } from 'node:zlib';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readA1 } from '@/lib/certA1';
 import { saveCert } from '@/lib/certStore';
-import { cancelNfse, checkNfse, emitNfse } from '@/lib/nfse/emit';
+import { cancelNfse, checkNfse, emitNfse, nfsePdfSource } from '@/lib/nfse/emit';
+import { buildDanfse } from '@/lib/nfse/danfse';
 import { gz64, type Transport } from '@/lib/nfse/sefin';
 import { EMPTY_TOMADOR } from '@/lib/meiNota';
 
@@ -153,6 +154,17 @@ async function main() {
 
   // Nenhum XML com chave privada foi guardado.
   assert.ok(!JSON.stringify(tables).includes('PRIVATE KEY'));
+  // PDF da nota: monta a partir de um XML como o da Sefin, só para o dono
+  const key = '3'.repeat(50);
+  const nfse = `<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse"><infNFSe Id="NFS${key}"><nNFSe>7</nNFSe><dhProc>2026-12-20T10:00:00-03:00</dhProc><emit><CNPJ>${CNPJ}</CNPJ><xNome>MEI TESTE çãé \u{1F600}</xNome></emit><valores><vLiq>500.00</vLiq></valores>${sent.slice(sent.indexOf('<DPS'))}</infNFSe></NFSe>`;
+  const out = await buildDanfse(nfse, { cancelada: true });
+  assert.equal(Buffer.from(out.pdf.slice(0, 5)).toString(), '%PDF-');
+  assert.equal(out.filename, 'NFSe_7_33333333.pdf');
+  if (process.env.SAVE_PDF) writeFileSync(process.env.SAVE_PDF, out.pdf);
+  await assert.rejects(buildDanfse('<x/>'));
+  tables.mei_nfse.push({ id: 'pdf-1', user_id: USER, ambiente: '2', status: 'autorizada', chave: key, xml_nfse: nfse });
+  assert.equal((await nfsePdfSource(db, USER, 'pdf-1')).kind, 'ok');
+  assert.equal((await nfsePdfSource(db, randomUUID(), 'pdf-1')).kind, 'erro');
   console.log('nfse-emit: ok');
 }
 

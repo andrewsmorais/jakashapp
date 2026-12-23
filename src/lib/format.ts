@@ -22,7 +22,9 @@ export const brl = (n: number): string =>
 export function parseMoney(input: string): number {
   const s = input.replace(/[^\d.,-]/g, "").trim();
   if (!s) return NaN;
-  const normalized = s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s;
+  // Em português o ponto separa milhar: "3.000" é três mil, mesmo sem vírgula. "3.50" continua sendo três e cinquenta.
+  const thousands = /^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s);
+  const normalized = s.includes(",") || thousands ? s.replace(/\./g, "").replace(",", ".") : s;
   const n = Number(normalized);
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
 }

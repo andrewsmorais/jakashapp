@@ -6,7 +6,7 @@ import { Archive, ArchiveRestore, FileCheck, Pencil, Plus, Search, Trash2 } from
 import { useSupabase } from "@/lib/useSupabase";
 import { brl, parseMoney } from "@/lib/format";
 import {
-  CODIGOS_NFSE_URL, EMPTY_ITEM_FORM, NCM_CONSULTA_URL, formatCfop, formatNcm, itemFormFrom, validateItemForm,
+  EMPTY_ITEM_FORM, formatCfop, formatNcm, itemFormFrom, validateItemForm,
   type CatalogItem, type ItemForm, type NotaKind,
 } from "@/lib/meiNota";
 import { BackTitle, Card, Empty, ErrorNote, Label, btnCls, btnGhostCls, inputCls } from "@/components/ui/page";
@@ -142,9 +142,7 @@ export default function ProdutosPage() {
               <div className="sm:col-span-2"><Label>Código complementar do município (opcional)</Label>
                 <input className={inputCls} maxLength={10} value={form.municipal_code} onChange={(e) => set({ municipal_code: e.target.value })} placeholder="Só se o seu município tiver" /></div>
               <p className="sm:col-span-2 text-xs text-gray-500">
-                O código tem 6 dígitos no padrão 01.01.01. Procure na{" "}
-                <a className="font-bold underline underline-offset-2" href={CODIGOS_NFSE_URL} target="_blank" rel="noopener noreferrer">lista oficial</a>{" "}
-                ou digite parte do nome do serviço direto no Emissor Nacional e copie o código que ele mostrar. O Jakash só confere o formato, não se o código existe.
+                O código tem 6 dígitos no padrão 01.01.01 e vem da lista nacional de serviços. Se você já emitiu nota antes, copie o código que aparece nela; se não, peça ao contador. O Jakash só confere o formato, não se o código existe.
               </p>
             </>
           ) : (
@@ -154,8 +152,7 @@ export default function ProdutosPage() {
               <div><Label>CFOP</Label>
                 <input className={inputCls} maxLength={6} inputMode="numeric" value={form.cfop} onChange={(e) => set({ cfop: e.target.value })} placeholder="5.102" /></div>
               <p className="sm:col-span-2 text-xs text-gray-500">
-                O NCM tem 8 dígitos e costuma vir na nota de compra do produto; também dá para consultar no{" "}
-                <a className="font-bold underline underline-offset-2" href={NCM_CONSULTA_URL} target="_blank" rel="noopener noreferrer">Portal Único Siscomex</a>.
+                O NCM tem 8 dígitos e costuma vir na nota de compra do produto.
                 O CFOP tem 4 dígitos: na revenda costuma ser 5.102 (venda no mesmo estado) ou 6.102 (outro estado), e 5.101/6.101 para produção própria. Confira com seu contador.
               </p>
             </>

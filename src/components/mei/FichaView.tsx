@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { AlertTriangle, Check, CheckCircle2, ClipboardCopy, Copy, ExternalLink, Info } from "lucide-react";
 import { brl } from "@/lib/format";
-import { CODIGOS_NFSE_URL, EMISSOR_NACIONAL_URL, NCM_CONSULTA_URL, fichaToText, type Ficha, type FichaIssue } from "@/lib/meiNota";
+import { EMISSOR_NACIONAL_URL, fichaToText, type Ficha, type FichaIssue } from "@/lib/meiNota";
 import { Card, btnCls, btnGhostCls } from "@/components/ui/page";
 
 const badge = {
@@ -22,7 +22,7 @@ function IssueLink({ issue }: { issue: FichaIssue }) {
  * A ficha da nota, na ordem das telas do emissor oficial: cada campo com botão de copiar, "Copiar tudo" em texto simples
  * e a lista do que ainda falta. O Jakash não emite nota: tudo aqui é para copiar e colar no emissor.
  */
-export function FichaView({ ficha, generatedOn }: { ficha: Ficha; generatedOn: string }) {
+export function FichaView({ ficha, generatedOn, emitsInApp = false }: { ficha: Ficha; generatedOn: string; emitsInApp?: boolean }) {
   const [copied, setCopied] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,13 +53,13 @@ export function FichaView({ ficha, generatedOn }: { ficha: Ficha; generatedOn: s
             <button type="button" className={btnCls} onClick={() => copy("__all", fichaToText(ficha, generatedOn))}>
               {copied === "__all" ? <><Check size={16} /> Copiado</> : <><ClipboardCopy size={16} /> Copiar tudo</>}
             </button>
-            {ficha.kind === "servico" && (
+            {ficha.kind === "servico" && !emitsInApp && (
               <a className={btnGhostCls + " !py-2.5 !px-4"} href={EMISSOR_NACIONAL_URL} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> Abrir o Emissor Nacional</a>
             )}
           </div>
         </div>
         <p className="text-xs text-gray-500 mt-3">
-          {ficha.kind === "servico"
+          {emitsInApp ? "Confira os campos abaixo e emita a nota no fim da página, sem sair do Jakash." : ficha.kind === "servico"
             ? "Abra o Emissor Nacional, entre com o gov.br, escolha NFS-e+ › Emissão completa e copie campo a campo, na ordem abaixo."
             : "Abra o emissor de NF-e da SEFAZ do seu estado (procure por “NF-e MEI” no site dela) e copie campo a campo."}
         </p>
@@ -119,15 +119,10 @@ export function FichaView({ ficha, generatedOn }: { ficha: Ficha; generatedOn: s
             })}
           </ul>
           {s.id === "servico" && (
-            <p className="text-xs text-gray-500 mt-3">
-              Não achou o código? <a className="font-bold underline underline-offset-2" href={CODIGOS_NFSE_URL} target="_blank" rel="noopener noreferrer">Lista oficial de códigos de tributação nacional</a>
-              {" "}ou digite parte do nome do serviço direto no emissor.
-            </p>
+            <p className="text-xs text-gray-500 mt-3">Não sabe o código? Copie o de uma nota de serviço que você já emitiu ou peça ao contador.</p>
           )}
           {s.id === "item-1" && (
-            <p className="text-xs text-gray-500 mt-3">
-              <a className="font-bold underline underline-offset-2" href={NCM_CONSULTA_URL} target="_blank" rel="noopener noreferrer">Portal Único Siscomex</a> (acesso público à classificação fiscal).
-            </p>
+            <p className="text-xs text-gray-500 mt-3">O NCM costuma vir na nota de compra do produto.</p>
           )}
         </Card>
       ))}

@@ -1,15 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { FileCheck2 } from "lucide-react";
+import { Download, FileCheck2 } from "lucide-react";
 import { Card, ErrorNote, Label, btnCls, btnGhostCls, inputCls } from "@/components/ui/page";
 import { brl, formatDateBR } from "@/lib/format";
 import type { FichaInput } from "@/lib/meiNota";
+import { saveOrShareFile } from "@/lib/nativeShare";
 
 type Nota = {
   id: string; ambiente: "1" | "2"; n_dps: number; status: "enviando" | "autorizada" | "rejeitada" | "sem_resposta" | "cancelada";
   chave: string | null; n_nfse: string | null; valor: number; tomador_nome: string | null; competencia: string;
-  erros: { code: string; text: string }[] | null; created_at: string; link: string | null;
+  erros: { code: string; text: string }[] | null; created_at: string;
 };
 
 const STATUS: Record<Nota["status"], { label: string; cls: string }> = {
@@ -43,6 +44,17 @@ export function NfseEmitter({ input, ready }: { input: Omit<FichaInput, "prestad
     } catch { setError("Sem conexão."); }
   }, []);
   useEffect(() => { load(); }, [load]);
+
+  async function download(id: string) {
+    setBusy(true); setError(null);
+    try {
+      const res = await fetch(`/api/mei/nfse/${id}/pdf`, { cache: "no-store" });
+      if (!res.ok) { const j = (await res.json().catch(() => ({}))) as { error?: string }; setError(j.error ?? "Não consegui montar o PDF."); return; }
+      const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "nota.pdf";
+      await saveOrShareFile(name, new Uint8Array(await res.arrayBuffer()), "application/pdf");
+    } catch { setError("Sem conexão."); }
+    finally { setBusy(false); }
+  }
 
   async function post(payload: Record<string, unknown>) {
     setBusy(true); setError(null);
@@ -97,7 +109,7 @@ export function NfseEmitter({ input, ready }: { input: Omit<FichaInput, "prestad
               </div>
               {n.erros?.length ? <ul className="mt-1 text-xs text-gray-600 dark:text-gray-300 list-disc pl-5">{n.erros.map((e, i) => <li key={i}>{[e.code, e.text].filter(Boolean).join(": ")}</li>)}</ul> : null}
               <div className="flex flex-wrap gap-2 mt-2">
-                {n.link && <a href={n.link} target="_blank" rel="noopener noreferrer" className={btnGhostCls}>Ver no portal</a>}
+                {n.chave && (n.status === "autorizada" || n.status === "cancelada") && <button type="button" className={btnGhostCls} disabled={busy} onClick={() => download(n.id)}><Download size={14} /> Baixar PDF</button>}
                 {(n.status === "sem_resposta" || n.status === "enviando") && <button type="button" className={btnGhostCls} disabled={busy} onClick={() => post({ action: "conferir", id: n.id })}>Conferir</button>}
                 {n.status === "autorizada" && cancel?.id !== n.id && <button type="button" className={btnGhostCls} onClick={() => setCancel({ id: n.id, motivo: "1", texto: "" })}>Cancelar nota</button>}
               </div>

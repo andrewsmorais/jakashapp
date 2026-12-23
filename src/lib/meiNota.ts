@@ -27,8 +27,6 @@ export type NotaKind = "servico" | "produto";
 
 /** Links oficiais (só abrem em outra aba; nada é chamado em segundo plano). */
 export const EMISSOR_NACIONAL_URL = "https://www.nfse.gov.br/EmissorNacional";
-export const CODIGOS_NFSE_URL = "https://www.gov.br/nfse/pt-br/mei-e-demais-empresas/codigos-de-tributacao-nacional-nbs";
-export const NCM_CONSULTA_URL = "https://portalunico.siscomex.gov.br/portal/";
 
 /** Onde cada pendência da ficha é resolvida. "#..." rola até a seção da própria página. */
 export const FIX = { prestador: "#prestador", tomador: "#tomador", itens: "#itens", servico: "#servico", clientes: "/mei/clientes", produtos: "/mei/produtos" } as const;

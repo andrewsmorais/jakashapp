@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, CalendarClock, FileText, Users, ClipboardCheck, Calculator, Truck, Package, FileCheck, Receipt, ShieldCheck } from "lucide-react";
+import { AlertTriangle, CalendarClock, FileText, Users, ClipboardCheck, Calculator, Truck, Package, FileCheck, Receipt, ShieldCheck, Stethoscope, GraduationCap } from "lucide-react";
 import { useSupabase } from "@/lib/useSupabase";
 import { useUsageType } from "@/lib/useUsageType";
 import { brl, formatDateBR, parseMoney, todayISO } from "@/lib/format";
@@ -175,6 +175,18 @@ export default function MeiPage() {
           <Card className="h-full hover:shadow-lg transition-shadow">
             <p className="font-extrabold flex items-center gap-2"><ClipboardCheck size={18} /> DASN pronta para o contador</p>
             <p className="text-sm text-gray-500 mt-1">Receita do ano separada em comércio/indústria e serviços, com CSV e PDF.</p>
+          </Card>
+        </Link>
+        <Link href="/mei/diagnostico" className="block">
+          <Card className="h-full hover:shadow-lg transition-shadow">
+            <p className="font-extrabold flex items-center gap-2"><Stethoscope size={18} /> Diagnóstico do negócio</p>
+            <p className="text-sm text-gray-500 mt-1">É MEI ou Simples? Precisa de nota? O que falta para ficar certinho.</p>
+          </Card>
+        </Link>
+        <Link href="/mei/aprenda" className="block">
+          <Card className="h-full hover:shadow-lg transition-shadow">
+            <p className="font-extrabold flex items-center gap-2"><GraduationCap size={18} /> Aprenda</p>
+            <p className="text-sm text-gray-500 mt-1">Nota fiscal, DAS e reforma tributária em linguagem simples.</p>
           </Card>
         </Link>
         <Link href="/mei/impostos" className="block">

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireAdmin } from '@/lib/adminAuth';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { cancelNfse, checkNfse, consultaUrl, emitNfse, NFSE_COLUMNS, nfseAmbiente, type NfseRow } from '@/lib/nfse/emit';
+import { cancelNfse, checkNfse, emitNfse, NFSE_COLUMNS, nfseAmbiente, type NfseRow } from '@/lib/nfse/emit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,7 +13,6 @@ export const maxDuration = 60;
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const crossSite = (r: Request) => { const s = r.headers.get('sec-fetch-site'); return s !== null && s !== 'same-origin'; };
-const withLink = (r: NfseRow) => ({ ...r, link: r.chave && r.status !== 'enviando' ? consultaUrl(r.chave) : null });
 
 const text = (max: number) => z.string().max(max).default('');
 const tomador = z.object({
@@ -43,7 +42,7 @@ export async function GET() {
   try {
     const { data, error } = await createAdminClient().from('mei_nfse').select(NFSE_COLUMNS).eq('user_id', auth.userId).order('created_at', { ascending: false }).limit(30);
     if (error) throw new Error(error.message);
-    return json({ ambiente: nfseAmbiente(), notas: ((data ?? []) as NfseRow[]).map(withLink) });
+    return json({ ambiente: nfseAmbiente(), notas: ((data ?? []) as NfseRow[]) });
   } catch (e) {
     console.error('[mei/nfse] listar', (e as Error).message);
     return json({ error: 'Não foi possível carregar as notas.' }, 500);
@@ -66,11 +65,11 @@ export async function POST(request: Request) {
       const r = await emitNfse(admin, auth.userId, { date, tomador: t, lines, discount, service });
       if (r.kind === 'pendencias') return json({ error: 'A ficha ainda tem pendências.', issues: r.issues }, 400);
       if (r.kind === 'erro') return json({ error: r.message }, 400);
-      return json({ nota: withLink(r.row) });
+      return json({ nota: r.row });
     }
     const r = p.action === 'conferir' ? await checkNfse(admin, auth.userId, p.id) : await cancelNfse(admin, auth.userId, p.id, p.motivo, p.texto);
     if (r.kind === 'erro') return json({ error: r.message }, 400);
-    return json({ nota: withLink(r.row) });
+    return json({ nota: r.row });
   } catch (e) {
     console.error(`[mei/nfse] ${p.action}`, (e as Error).message);
     return json({ error: 'Não deu certo agora. Tente de novo em instantes.' }, 500);

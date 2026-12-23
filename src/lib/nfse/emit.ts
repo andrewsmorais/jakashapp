@@ -23,8 +23,6 @@ export type EmitOutcome =
 /** Ambiente da emissão: produção só com NFSE_AMBIENTE=1 escrito na Vercel. O resto é teste (produção restrita, sem valor fiscal). */
 export const nfseAmbiente = (): Ambiente => (process.env.NFSE_AMBIENTE === '1' ? '1' : '2');
 
-/** Link público da nota no portal nacional. */
-export const consultaUrl = (chave: string) => `https://www.nfse.gov.br/ConsultaPublica/?tpc=1&chave=${chave}`;
 
 const PROFILE_COLUMNS = 'business_name,business_cnpj,business_municipio,business_uf,business_im,business_cep,business_address';
 
@@ -162,4 +160,20 @@ export async function cancelNfse(admin: SupabaseClient, userId: string, id: stri
     if (e instanceof SefinUnreachable) return { kind: 'erro', message: 'A Sefin Nacional não respondeu. Confira na lista em alguns minutos e tente de novo.' };
     throw e;
   }
+}
+
+/** XML para o PDF. Se a nota foi autorizada mas o XML não veio na hora, busca de novo na Sefin e guarda. */
+export async function nfsePdfSource(admin: SupabaseClient, userId: string, id: string, transport?: Transport): Promise<{ kind: 'erro'; message: string } | { kind: 'ok'; xml: string; cancelada: boolean }> {
+  const { data, error } = await admin.from('mei_nfse').select('ambiente,status,chave,xml_nfse').eq('id', id).eq('user_id', userId).maybeSingle();
+  if (error) throw new Error(`mei_nfse: ${error.message}`);
+  const row = data as { ambiente: Ambiente; status: NfseRow['status']; chave: string | null; xml_nfse: string | null } | null;
+  if (!row || !row.chave || !['autorizada', 'cancelada'].includes(row.status)) return { kind: 'erro', message: 'Esta nota não tem PDF.' };
+  let xml = row.xml_nfse;
+  if (!xml) {
+    const cert = await loadForSigning(admin, userId);
+    xml = cert ? await fetchNfse(row.ambiente, cert, row.chave, transport).catch(() => null) : null;
+    if (!xml) return { kind: 'erro', message: 'Ainda não consegui o arquivo da nota na Sefin. Tente de novo em alguns minutos.' };
+    await update(admin, id, { xml_nfse: xml });
+  }
+  return { kind: 'ok', xml, cancelada: row.status === 'cancelada' };
 }
