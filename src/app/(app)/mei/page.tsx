@@ -8,7 +8,7 @@ import { useUsageType } from "@/lib/useUsageType";
 import { brl, formatDateBR, parseMoney, todayISO } from "@/lib/format";
 import type { CnpjData } from "@/lib/cnpj";
 import {
-  ACTIVITY_LABEL, EMPTY_SUMMARY, MEI_DEFAULT_LIMIT, dasDueDate, limitForYear, limitStatus, meiObligations, monthlySeries, planLimit, profitSummary,
+  ACTIVITY_LABEL, EMPTY_SUMMARY, MEI_DEFAULT_LIMIT, dasDueDate, limitForYear, limitStatus, meiCeiling, meiObligations, monthlySeries, planLimit, profitSummary,
   projectYearRevenue, reportMonthFor, toSummary, type MeiActivity, type YearSummary,
 } from "@/lib/mei";
 import { computeDas } from "@/lib/meiConstants";
@@ -181,6 +181,12 @@ export default function MeiPage() {
             <p className="text-sm text-gray-500 mt-1">Quanto já acumulou de imposto no ano e calculadora do Simples Nacional.</p>
           </Card>
         </Link>
+        <Link href="/mei/novidades" className="block">
+          <Card className="h-full hover:shadow-lg transition-shadow">
+            <p className="font-extrabold flex items-center gap-2"><CalendarClock size={18} /> Novidades da lei</p>
+            <p className="text-sm text-gray-500 mt-1">Teto novo do MEI e o que muda na nota fiscal em 2027.</p>
+          </Card>
+        </Link>
         <Link href="/mei/clientes" className="block">
           <Card className="h-full hover:shadow-lg transition-shadow">
             <p className="font-extrabold flex items-center gap-2"><Users size={18} /> Clientes e a receber</p>
@@ -250,7 +256,7 @@ export default function MeiPage() {
                 </div>
               ))}
             </div>
-            <p className="text-xs text-gray-400 mt-3">Limite padrão de {brl(MEI_DEFAULT_LIMIT)} por ano ({brl(MEI_DEFAULT_LIMIT / 12)} por mês de atividade no ano de abertura). Há projeto de lei para aumentar o teto, ainda não aprovado: confira o valor vigente no Portal do Empreendedor e ajuste abaixo se mudar.</p>
+            <p className="text-xs text-gray-400 mt-3">Teto do MEI em {year}: {brl(meiCeiling(year))} por ano ({brl(meiCeiling(year) / 12)} por mês de atividade no ano de abertura). A Lei Complementar 238/2026 subiu o teto para R$ 110 mil em 2027 e R$ 140 mil a partir de 2028.</p>
           </>
         )}
       </Card>
@@ -377,7 +383,7 @@ export default function MeiPage() {
             </select></div>
           <div><Label>Data de abertura</Label><input type="date" className={inputCls} value={form.mei_opened_on} onChange={(e) => setForm({ ...form, mei_opened_on: e.target.value })} /></div>
           <div className="sm:col-span-2"><Label>Limite anual de faturamento (R$)</Label><input className={inputCls} inputMode="decimal" value={form.mei_annual_limit} onChange={(e) => setForm({ ...form, mei_annual_limit: e.target.value })} />
-            <p className="text-xs text-gray-500 mt-1">Se você abriu o MEI neste ano, o limite é proporcional aos meses de atividade (contando o mês de abertura).</p></div>
+            <p className="text-xs text-gray-500 mt-1">Se você abriu o MEI neste ano, o limite é proporcional aos meses de atividade (contando o mês de abertura). Deixe 81000 para o app usar sozinho o teto da lei de cada ano.</p></div>
           <div className="sm:col-span-2"><button className={btnCls} type="submit">Salvar dados</button></div>
         </form>
       </Card>

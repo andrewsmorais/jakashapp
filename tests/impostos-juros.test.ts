@@ -1,3 +1,4 @@
+import { limitForYear } from "@/lib/mei";
 import assert from 'node:assert/strict';
 import { computeDas, dasBreakdown, dasMonthsInYear, minimumWage } from '@/lib/meiConstants';
 import { aliquotaEfetiva, calcularSimples, faixaPara, fatorR, rbt12Para, simplesAnual, ANEXOS } from '@/lib/simplesNacional';
@@ -74,4 +75,10 @@ near(s.items[0].share, 240 / 440);
 assert.deepEqual(savingsIfPaying(s.items, 3_000), { saved: 260, used: 3_000 }, '2.000 do cartão (240) + 1.000 do empréstimo (20)');
 assert.deepEqual(interestSummary([]).perMonth, 0);
 
+// Teto do MEI por ano (LC 238/2026).
+assert.equal(limitForYear(2026, 81000, null), 81000);
+assert.equal(limitForYear(2027, 81000, null), 110000);
+assert.equal(limitForYear(2029, 81000, null), 140000);
+assert.equal(limitForYear(2027, 90000, null), 90000);
+assert.equal(limitForYear(2027, 81000, "2027-07-10"), 55000);
 console.log('impostos-juros: ok');

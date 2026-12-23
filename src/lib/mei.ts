@@ -21,9 +21,16 @@ export function activeMonths(year: number, openedOn: string | null): number {
   return y === year ? 13 - m : 12;
 }
 
-/** Limite do ano: o valor anual, proporcional aos meses de atividade no ano de abertura. */
+/** Teto do MEI por ano: R$ 81 mil até 2026; LC 238/2026: R$ 110 mil em 2027 e R$ 140 mil a partir de 2028. */
+export const meiCeiling = (year: number): number => (year >= 2028 ? 140000 : year === 2027 ? 110000 : MEI_DEFAULT_LIMIT);
+
+/**
+ * Limite do ano, proporcional aos meses de atividade no ano de abertura. `annual` = valor salvo no perfil:
+ * o padrão (81.000) quer dizer "usar o teto da lei do ano"; outro valor é o que a pessoa escolheu.
+ */
 export function limitForYear(year: number, annual: number, openedOn: string | null): number {
-  return Math.round((annual / 12) * activeMonths(year, openedOn) * 100) / 100;
+  const base = annual === MEI_DEFAULT_LIMIT ? meiCeiling(year) : annual;
+  return Math.round((base / 12) * activeMonths(year, openedOn) * 100) / 100;
 }
 
 export type LimitLevel = "ok" | "atencao" | "perigo" | "excedido";
