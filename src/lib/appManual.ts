@@ -37,6 +37,7 @@ Passos: idioma, como vai usar ("Uso pessoal" ou "Casal"), suas contas (nome e sa
 - PDF e foto são lidos por IA: confira datas, valores e se é entrada ou saída. Chave "Inverter entradas e saídas" se as despesas vieram como receitas. Lançamentos que já existem são ignorados.
 
 ## Contas a pagar e receber
+- Ao adicionar uma conta, dá para colar o código do boleto (linha digitável ou código de barras): o app preenche valor e vencimento quando o boleto traz essa informação. Conta de água, luz e telefone costuma trazer só o valor. O app não paga o boleto.
 - Topo: totais A pagar e A receber. Formulário: Descrição, Valor, Vencimento, Tipo (A pagar ou A receber), Repete (Não ou Todo mês) e "Adicionar conta".
 - Filtro: Tudo (padrão), Hoje, Esta semana, Este mês, Escolher datas (pelo vencimento).
 - Em cada conta: botão "Paguei" (ou "Recebi") e lixeira (exclui direto). O app não paga a conta; "Paguei" anota que a pessoa já pagou. Ao dar baixa: a conta sai das pendentes e entra um lançamento com a mesma descrição e valor, com a data de hoje, sem categoria, na conta principal. Se era "Todo mês", cria a próxima. Se for parcela de acordo de dívida, abate a dívida.

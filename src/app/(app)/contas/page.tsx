@@ -1,5 +1,6 @@
 "use client";
 
+import { parseBoleto } from "@/lib/boleto";
 import { useCallback, useEffect, useState } from "react";
 import { Check, Trash2 } from "lucide-react";
 import { useSupabase } from "@/lib/useSupabase";
@@ -41,6 +42,24 @@ export default function ContasPage() {
 
   const shownBills = bills.filter((b) => b.due_date >= period.from && b.due_date <= period.to);
 
+  const [boletoCode, setBoletoCode] = useState("");
+  const [boletoMsg, setBoletoMsg] = useState("");
+
+  function readBoleto(code: string) {
+    setBoletoCode(code);
+    const b = parseBoleto(code, todayISO());
+    if (!b) {
+      setBoletoMsg(code.replace(/\D/g, "").length >= 44 ? "Não consegui ler. Confira se copiou o código inteiro." : "");
+      return;
+    }
+    setForm((f) => ({
+      ...f, type: "expense", recurrence: "none", description: f.description || "Boleto",
+      amount: b.amount ? b.amount.toFixed(2).replace(".", ",") : "", due_date: b.dueDate ?? f.due_date,
+    }));
+    const missing = [!b.amount && "o valor", !b.dueDate && "o vencimento"].filter(Boolean).join(" e ");
+    setBoletoMsg(missing ? `Código lido. Este boleto não informa ${missing}: preencha abaixo.` : "Código lido. Confira o valor e o vencimento antes de salvar.");
+  }
+
   async function add(e: React.FormEvent) {
     e.preventDefault();
     const amount = parseMoney(form.amount);
@@ -54,6 +73,8 @@ export default function ContasPage() {
     });
     if (err) { setError("Não foi possível salvar."); return; }
     setForm({ ...form, description: "", amount: "", supplier_id: "" });
+    setBoletoCode("");
+    setBoletoMsg("");
     load();
   }
 
@@ -81,6 +102,11 @@ export default function ContasPage() {
 
       <Card className="mb-6">
         <form onSubmit={add} className="grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
+          <div className="md:col-span-5">
+            <Label>Código do boleto (opcional)</Label>
+            <input className={inputCls} inputMode="numeric" autoComplete="off" value={boletoCode} onChange={(e) => readBoleto(e.target.value)} placeholder="Cole aqui o código para preencher" />
+            {boletoMsg && <p role="status" className="text-xs text-gray-500 mt-1">{boletoMsg}</p>}
+          </div>
           <div className="md:col-span-2"><Label>Descrição</Label><input className={inputCls} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Ex.: aluguel, DAS" /></div>
           <div><Label>Valor</Label><input className={inputCls} inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="0,00" /></div>
           <div><Label>Vencimento</Label><input type="date" className={inputCls} value={form.due_date} onChange={(e) => setForm({ ...form, due_date: e.target.value })} /></div>
