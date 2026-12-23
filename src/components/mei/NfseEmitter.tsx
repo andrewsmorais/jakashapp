@@ -3,14 +3,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { Download, FileCheck2 } from "lucide-react";
 import { Card, ErrorNote, Label, btnCls, btnGhostCls, inputCls } from "@/components/ui/page";
+import { NfseCorrection } from "@/components/mei/NfseCorrection";
 import { brl, formatDateBR } from "@/lib/format";
 import type { FichaInput } from "@/lib/meiNota";
 import { saveOrShareFile } from "@/lib/nativeShare";
 
 type Nota = {
-  id: string; ambiente: "1" | "2"; n_dps: number; status: "enviando" | "autorizada" | "rejeitada" | "sem_resposta" | "cancelada";
+  id: string; ambiente: "1" | "2"; n_dps: number; status: "enviando" | "autorizada" | "rejeitada" | "sem_resposta" | "cancelada" | "substituida";
   chave: string | null; n_nfse: string | null; valor: number; tomador_nome: string | null; competencia: string;
-  erros: { code: string; text: string }[] | null; created_at: string;
+  erros: { code: string; text: string }[] | null; created_at: string; substitui: string | null;
 };
 
 const STATUS: Record<Nota["status"], { label: string; cls: string }> = {
@@ -19,7 +20,9 @@ const STATUS: Record<Nota["status"], { label: string; cls: string }> = {
   sem_resposta: { label: "Sem resposta", cls: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300" },
   enviando: { label: "Enviando", cls: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300" },
   cancelada: { label: "Cancelada", cls: "bg-gray-200 text-gray-600 dark:bg-[#262626] dark:text-gray-300" },
+  substituida: { label: "Trocada", cls: "bg-gray-200 text-gray-600 dark:bg-[#262626] dark:text-gray-300" },
 };
+const name = (n: Pick<Nota, "n_nfse" | "n_dps">) => (n.n_nfse ? `nota nº ${n.n_nfse}` : `DPS nº ${n.n_dps}`);
 
 const MOTIVOS: [string, string][] = [["1", "Erro na emissão"], ["2", "Serviço não prestado"], ["9", "Outro motivo"]];
 
@@ -32,6 +35,7 @@ export function NfseEmitter({ input, ready }: { input: Omit<FichaInput, "prestad
   const [error, setError] = useState<string | null>(null);
   const [confirmProd, setConfirmProd] = useState(false);
   const [cancel, setCancel] = useState<{ id: string; motivo: string; texto: string } | null>(null);
+  const [fixId, setFixId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -98,21 +102,31 @@ export function NfseEmitter({ input, ready }: { input: Omit<FichaInput, "prestad
 
       {notas.length > 0 && (
         <ul className="divide-y divide-gray-100 dark:divide-[#262626] mt-4">
-          {notas.map((n) => (
+          {notas.map((n) => {
+            const old = n.substitui ? notas.find((x) => x.id === n.substitui) : undefined;
+            const next = n.status === "substituida" ? notas.find((x) => x.substitui === n.id && x.status !== "rejeitada") : undefined;
+            return (
             <li key={n.id} className="py-3 text-sm">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-bold truncate">{n.n_nfse ? `Nota nº ${n.n_nfse}` : `DPS nº ${n.n_dps}`} · {brl(Number(n.valor))}</p>
                   <p className="text-xs text-gray-500">{n.tomador_nome || "Tomador não informado"} · competência {formatDateBR(n.competencia)}{n.ambiente === "2" ? " · teste" : ""}</p>
+                  {old && <p className="text-xs text-gray-500">{n.status === "autorizada" ? "Trocou a" : "Troca da"} {name(old)}</p>}
+                  {next && <p className="text-xs text-gray-500">Trocada pela {name(next)}</p>}
                 </div>
                 <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${STATUS[n.status].cls}`}>{STATUS[n.status].label}</span>
               </div>
               {n.erros?.length ? <ul className="mt-1 text-xs text-gray-600 dark:text-gray-300 list-disc pl-5">{n.erros.map((e, i) => <li key={i}>{[e.code, e.text].filter(Boolean).join(": ")}</li>)}</ul> : null}
               <div className="flex flex-wrap gap-2 mt-2">
-                {n.chave && (n.status === "autorizada" || n.status === "cancelada") && <button type="button" className={btnGhostCls} disabled={busy} onClick={() => download(n.id)}><Download size={14} /> Baixar PDF</button>}
+                {n.chave && ["autorizada", "cancelada", "substituida"].includes(n.status) && <button type="button" className={btnGhostCls} disabled={busy} onClick={() => download(n.id)}><Download size={14} /> Baixar PDF</button>}
                 {(n.status === "sem_resposta" || n.status === "enviando") && <button type="button" className={btnGhostCls} disabled={busy} onClick={() => post({ action: "conferir", id: n.id })}>Conferir</button>}
-                {n.status === "autorizada" && cancel?.id !== n.id && <button type="button" className={btnGhostCls} onClick={() => setCancel({ id: n.id, motivo: "1", texto: "" })}>Cancelar nota</button>}
+                {n.status === "autorizada" && fixId !== n.id && cancel?.id !== n.id && <button type="button" className={btnGhostCls} disabled={busy} onClick={() => { setCancel(null); setFixId(n.id); }}>Corrigir nota</button>}
+                {n.status === "autorizada" && fixId !== n.id && cancel?.id !== n.id && <button type="button" className={btnGhostCls} onClick={() => { setFixId(null); setCancel({ id: n.id, motivo: "1", texto: "" }); }}>Cancelar nota</button>}
               </div>
+              {fixId === n.id && (
+                <NfseCorrection key={n.id} id={n.id} prod={n.ambiente === "1"} onClose={() => setFixId(null)} onChanged={load}
+                  onCancelInstead={() => { setFixId(null); setCancel({ id: n.id, motivo: "1", texto: "Valor, data ou cliente informado errado" }); }} />
+              )}
               {cancel?.id === n.id && (
                 <div className="mt-3 grid gap-2">
                   <div><Label>Motivo</Label>
@@ -127,7 +141,8 @@ export function NfseEmitter({ input, ready }: { input: Omit<FichaInput, "prestad
                 </div>
               )}
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
       <p className="text-xs text-gray-400 mt-3">Para MEI o app manda: ISS no DAS (sem alíquota), sem retenção e sem valor estimado de tributos. Confira as primeiras notas com seu contador.</p>

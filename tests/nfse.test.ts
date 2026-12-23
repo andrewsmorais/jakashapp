@@ -8,6 +8,7 @@ import { gunzipSync } from 'node:zlib';
 import { SignedXml } from 'xml-crypto';
 import { DOMParser } from '@xmldom/xmldom';
 import { readA1 } from '@/lib/certA1';
+import { readDps } from '@/lib/nfse/corrigir';
 import { buildCancel, buildDps, dpsId, DpsError, type DpsInput, type Leiaute } from '@/lib/nfse/dps';
 import { signXml } from '@/lib/nfse/sign';
 import { chaveForDps, gz64, httpsTransport, nfseNumber, sendDps, sendEvent, SefinUnreachable, type Transport } from '@/lib/nfse/sefin';
@@ -81,6 +82,18 @@ async function main() {
       assert.equal(accepted, false, 'nota alterada passou na assinatura');
     }
   }
+  // --- Substituição: passa no XSD dos dois ambientes; motivo curto ou chave errada nem monta.
+  const subst = { chave: '3'.repeat(50), motivo: '99' as const, texto: 'Descrição do serviço incompleta' };
+  for (const lay of ['producao', 'restrita'] as Leiaute[]) {
+    const r = buildDps({ ...base, leiaute: lay, subst });
+    assert.ok(valid(signXml(r.xml, 'infDPS', a1.keyPem, a1.certPem), lay), `substituição reprovou no XSD de ${lay}`);
+    // ler de volta e montar de novo dá o mesmo conteúdo (é daí que sai a nota corrigida)
+    const again = buildDps({ ...readDps(r.xml), leiaute: lay, serie: base.serie, numero: base.numero, emitidaEm: base.emitidaEm, subst });
+    assert.equal(again.xml, r.xml);
+  }
+  assert.throws(() => buildDps({ ...base, subst: { ...subst, texto: 'curto' } }), DpsError);
+  assert.throws(() => buildDps({ ...base, subst: { ...subst, chave: '123' } }), DpsError);
+
   const { xml } = buildDps({ ...base, leiaute: 'producao' });
   assert.ok(xml.includes('<xNome>Cliente &quot;Ótimo&quot; Ltda - filial</xNome>'));
   assert.ok(xml.includes('<nro>S/N</nro>'));

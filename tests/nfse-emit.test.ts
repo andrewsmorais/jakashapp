@@ -8,7 +8,7 @@ import { gunzipSync } from 'node:zlib';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readA1 } from '@/lib/certA1';
 import { saveCert } from '@/lib/certStore';
-import { cancelNfse, checkNfse, emitNfse, nfsePdfSource } from '@/lib/nfse/emit';
+import { cancelNfse, checkNfse, correctionData, emitNfse, nfsePdfSource, replaceNfse } from '@/lib/nfse/emit';
 import { buildDanfse } from '@/lib/nfse/danfse';
 import { gz64, type Transport } from '@/lib/nfse/sefin';
 import { EMPTY_TOMADOR } from '@/lib/meiNota';
@@ -140,6 +140,63 @@ async function main() {
     assert.equal(evPath, `/SefinNacional/nfse/${chave}/eventos`);
   }
 
+  // Corrigir nota (substituição).
+  {
+    const reply = (key: string, n: number): Transport => async (_u, _c, _m, body) => {
+      sent = gunzipSync(Buffer.from((body as { dpsXmlGZipB64: string }).dpsXmlGZipB64, 'base64')).toString();
+      return { status: 201, body: { chaveAcesso: key, nfseXmlGZipB64: gz64(`<nNFSe>${n}</nNFSe>`) }, text: '' };
+    };
+    const down: Transport = async () => { throw new (await import('@/lib/nfse/sefin')).SefinUnreachable('caiu'); };
+    const get = (id: string) => tables.mei_nfse.find((r) => r.id === id)!;
+    const k1 = '4'.repeat(50), k2 = '5'.repeat(50), k3 = '6'.repeat(50);
+    const first = await emitNfse(db, USER, { ...input, discount: 50 }, { transport: reply(k1, 10) });
+    assert.ok(first.kind === 'enviada');
+    const oldId = first.row.id;
+    const d = await correctionData(db, USER, oldId);
+    assert.ok(d.kind === 'ok' && d.temTomador && d.correcao.city === 'Taubaté/SP' && d.correcao.ctribNac === '010701' && d.correcao.tomadorCity === 'São Paulo/SP');
+    const c = d.correcao;
+    const why = 'Descrição do serviço incompleta';
+    const msg = async (p: ReturnType<typeof replaceNfse>) => { const r = await p; return r.kind === 'erro' ? r.message : r.kind; };
+    const count = tables.mei_nfse.length;
+
+    assert.match(await msg(replaceNfse(db, USER, oldId, c, '99', why)), /Nada mudou/);
+    assert.match(await msg(replaceNfse(db, randomUUID(), oldId, { ...c, descricao: 'x' }, '99', why)), /Só dá para corrigir/); // nota de outra pessoa
+    assert.match(await msg(replaceNfse(db, USER, oldId, { ...c, descricao: 'x' }, '99', 'curto')), /15 letras/);
+    assert.match(await msg(replaceNfse(db, USER, oldId, { ...c, city: 'Lugar Nenhum/SP' }, '99', why)), /Não achei/);
+    assert.match(await msg(replaceNfse(db, USER, oldId, { ...c, neighborhood: '' }, '99', why)), /endereço do cliente/);
+    assert.equal(tables.mei_nfse.length, count); // nenhum erro gastou número
+
+    // Recusada pela Sefin: a antiga continua valendo e dá para tentar de novo.
+    const fix = { ...c, descricao: 'Suporte técnico em dezembro\nvisita e troca de peça', phone: '(12) 3333-4444' };
+    const no = await replaceNfse(db, USER, oldId, fix, '99', why, { transport: async () => ({ status: 400, body: { erros: [{ Codigo: 'E0050', Descricao: 'prazo' }] }, text: '' }) });
+    assert.ok(no.kind === 'enviada' && no.row.status === 'rejeitada' && no.row.substitui === oldId && get(oldId).status === 'autorizada');
+
+    // Sem resposta: trava outra troca e o cancelamento até conferir; conferindo, a antiga vira "substituida".
+    const wait = await replaceNfse(db, USER, oldId, fix, '99', why, { transport: down });
+    assert.ok(wait.kind === 'enviada' && wait.row.status === 'sem_resposta');
+    assert.match(await msg(replaceNfse(db, USER, oldId, fix, '99', why)), /sem resposta/);
+    assert.equal((await cancelNfse(db, USER, oldId, '1', 'Valor digitado errado na nota')).kind, 'erro');
+    const done = await checkNfse(db, USER, wait.row.id, async (url) => url.pathname.includes('/dps/')
+      ? { status: 200, body: { chaveAcesso: k2 }, text: '' } : { status: 200, body: { nfseXmlGZipB64: gz64('<nNFSe>11</nNFSe>') }, text: '' });
+    assert.ok(done.kind === 'ok' && done.row.status === 'autorizada' && get(oldId).status === 'substituida');
+    const src = await nfsePdfSource(db, USER, oldId);
+    assert.ok(src.kind === 'ok' && src.marca === 'substituida');
+    assert.match(await msg(replaceNfse(db, USER, oldId, fix, '99', why)), /Só dá para corrigir/);
+
+    // Autorizada direto, corrigindo a nota já corrigida. Valor, desconto, data e tomador saem iguais aos da primeira.
+    const again = await replaceNfse(db, USER, wait.row.id, { ...fix, city: 'Campinas/SP' }, '05', why, { transport: reply(k3, 12) });
+    assert.ok(again.kind === 'enviada' && again.row.status === 'autorizada' && get(wait.row.id).status === 'substituida');
+    assert.ok(sent.includes(`<subst><chSubstda>${k2}</chSubstda><cMotivo>05</cMotivo><xMotivo>${why}</xMotivo></subst><prest>`));
+    for (const same of ['<dCompet>2026-12-20</dCompet>', '<CNPJ>11222333000181</CNPJ>', '<xNome>Cliente Ltda</xNome>', '<vServ>500.00</vServ>', '<vDescIncond>50.00</vDescIncond>']) assert.ok(sent.includes(same), same);
+    assert.ok(sent.includes('<cLocPrestacao>3509502</cLocPrestacao>') && sent.includes('<fone>1233334444</fone>') && sent.includes('visita e troca de peça'));
+    assert.equal(Number(get(again.row.id).valor), Number(get(oldId).valor));
+
+    // Se o registro da antiga não foi acertado na hora, a próxima tentativa acerta em vez de mandar outra nota.
+    get(wait.row.id).status = 'autorizada';
+    assert.match(await msg(replaceNfse(db, USER, wait.row.id, fix, '99', why)), /já foi trocada/);
+    assert.equal(get(wait.row.id).status, 'substituida');
+  }
+
   // Certificado de outra empresa.
   tables.profiles[0].business_cnpj = '11.222.333/0001-81';
   assert.deepEqual(await emitNfse(db, USER, { ...input, tomador: null }), { kind: 'erro', message: 'O CNPJ do certificado guardado é diferente do CNPJ do seu MEI.' });
@@ -157,7 +214,7 @@ async function main() {
   // PDF da nota: monta a partir de um XML como o da Sefin, só para o dono
   const key = '3'.repeat(50);
   const nfse = `<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse"><infNFSe Id="NFS${key}"><nNFSe>7</nNFSe><dhProc>2026-12-20T10:00:00-03:00</dhProc><emit><CNPJ>${CNPJ}</CNPJ><xNome>MEI TESTE çãé \u{1F600}</xNome></emit><valores><vLiq>500.00</vLiq></valores>${sent.slice(sent.indexOf('<DPS'))}</infNFSe></NFSe>`;
-  const out = await buildDanfse(nfse, { cancelada: true });
+  const out = await buildDanfse(nfse, { marca: 'cancelada' });
   assert.equal(Buffer.from(out.pdf.slice(0, 5)).toString(), '%PDF-');
   assert.equal(out.filename, 'NFSe_7_33333333.pdf');
   if (process.env.SAVE_PDF) writeFileSync(process.env.SAVE_PDF, out.pdf);

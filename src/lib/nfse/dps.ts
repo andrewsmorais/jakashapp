@@ -26,6 +26,9 @@ export function leiauteFor(amb: Ambiente): Leiaute {
 export type DpsAddress = { cMun: string; cep: string; street: string; number: string; complement?: string; district: string };
 export type DpsTomador = { doc: string; name: string; email?: string; phone?: string; address?: DpsAddress | null };
 
+/** 05 = o tomador rejeitou a nota; 99 = outros (texto obrigatório, regra E0078). Os códigos 01 a 04 não servem para quem segue MEI. */
+export type MotivoSubst = '05' | '99';
+
 export type DpsInput = {
   ambiente: Ambiente;
   leiaute?: Leiaute;
@@ -46,6 +49,8 @@ export type DpsInput = {
   infoCompl?: string | null;
   vServ: number;
   vDescIncond?: number;
+  /** Esta DPS substitui uma nota já emitida: a Sefin cancela a antiga sozinha (evento 105102). */
+  subst?: { chave: string; motivo: MotivoSubst; texto: string } | null;
 };
 
 export class DpsError extends Error {}
@@ -70,6 +75,8 @@ function check(i: DpsInput) {
   if (i.cNBS && !ONLY.nbs.test(i.cNBS)) fail('O item da NBS precisa ter 9 números.');
   if (!(i.vServ > 0) || i.vServ >= 1e15) fail('Valor do serviço inválido.');
   if ((i.vDescIncond ?? 0) < 0 || (i.vDescIncond ?? 0) > i.vServ) fail('Desconto inválido.');
+  if (i.subst && !/^\d{50}$/.test(i.subst.chave)) fail('Chave da nota antiga inválida.');
+  if (i.subst && cleanText(i.subst.texto, 255).length < 15) fail('Explique o motivo da troca com pelo menos 15 letras.');
   const t = i.tomador;
   if (t) {
     if (!ONLY.cpf.test(t.doc) && !ONLY.cnpj.test(t.doc)) fail('CPF ou CNPJ do tomador inválido. CNPJ com letras ainda não é aceito pela nota de serviço.');
@@ -125,6 +132,7 @@ export function buildDps(i: DpsInput): { id: string; xml: string } {
     tag('tpEmit', '1') +
     (lay === 'restrita' ? tag('finNFSe', '0') : '') +
     tag('cLocEmi', i.cLocEmi) +
+    (i.subst ? group('subst', tag('chSubstda', i.subst.chave), tag('cMotivo', i.subst.motivo), tag('xMotivo', cleanText(i.subst.texto, 255))) : '') +
     group('prest', tag('CNPJ', i.cnpj), tag('IM', cleanText(i.im, 15)), group('regTrib', tag('opSimpNac', '2'), tag('regEspTrib', '0'))) +
     toma +
     group('serv', group('locPrest', tag('cLocPrestacao', i.cLocPrestacao)), cServ, info ? group('infoCompl', tag('xInfComp', info)) : '') +

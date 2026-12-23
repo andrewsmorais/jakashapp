@@ -20,7 +20,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   try {
     const r = await nfsePdfSource(createAdminClient(), auth.userId, id.data);
     if (r.kind === 'erro') return fail(r.message, 404);
-    const { pdf, filename } = await buildDanfse(r.xml, { cancelada: r.cancelada });
+    const { pdf, filename } = await buildDanfse(r.xml, { marca: r.marca });
     return new NextResponse(Buffer.from(pdf), {
       headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${filename}"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
     });

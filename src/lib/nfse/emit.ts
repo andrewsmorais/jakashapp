@@ -3,17 +3,20 @@ import { buildFicha, cleanDocument, normalizeCep, onlyDigits, serviceCodes, type
 import { sameCompany } from '@/lib/certA1';
 import { loadForSigning } from '@/lib/certStore';
 import { ibgeCode } from '@/lib/ibge';
-import { buildCancel, buildDps, DPS_SERIE, DpsError, type Ambiente, type DpsTomador } from '@/lib/nfse/dps';
+import { applyCorrecao, readDps, toCorrecao, type Correcao } from '@/lib/nfse/corrigir';
+import { buildCancel, buildDps, DPS_SERIE, DpsError, type Ambiente, type DpsTomador, type MotivoSubst } from '@/lib/nfse/dps';
 import { signXml } from '@/lib/nfse/sign';
 import { chaveForDps, fetchNfse, nfseNumber, sendDps, sendEvent, SefinUnreachable, type SefinMessage, type Transport } from '@/lib/nfse/sefin';
 
 // Emissão da NFS-e do MEI pelo app: ficha -> DPS -> assinatura -> Sefin Nacional -> registro em mei_nfse. SOMENTE servidor.
 
 export type NfseRow = {
-  id: string; ambiente: Ambiente; serie: string; n_dps: number; status: 'enviando' | 'autorizada' | 'rejeitada' | 'sem_resposta' | 'cancelada';
+  id: string; ambiente: Ambiente; serie: string; n_dps: number; status: 'enviando' | 'autorizada' | 'rejeitada' | 'sem_resposta' | 'cancelada' | 'substituida';
   chave: string | null; n_nfse: string | null; valor: number; tomador_nome: string | null; competencia: string; erros: SefinMessage[] | null; created_at: string;
+  /** Nota antiga que esta veio trocar. */
+  substitui: string | null;
 };
-export const NFSE_COLUMNS = 'id,ambiente,serie,n_dps,status,chave,n_nfse,valor,tomador_nome,competencia,erros,created_at';
+export const NFSE_COLUMNS = 'id,ambiente,serie,n_dps,status,chave,n_nfse,valor,tomador_nome,competencia,erros,created_at,substitui';
 
 export type EmitOutcome =
   | { kind: 'pendencias'; issues: FichaIssue[] }
@@ -45,7 +48,7 @@ function tomadorFor(t: FichaInput['tomador']): DpsTomador | null {
 }
 
 /** Reserva o próximo número da DPS gravando a linha "enviando" (o banco não deixa repetir). */
-async function reserve(admin: SupabaseClient, userId: string, amb: Ambiente, base: Omit<NfseRow, 'id' | 'n_dps' | 'status' | 'chave' | 'n_nfse' | 'erros' | 'created_at' | 'ambiente' | 'serie'> & { tomador_doc: string | null; descricao: string }, idFor: (n: number) => string) {
+async function reserve(admin: SupabaseClient, userId: string, amb: Ambiente, base: Omit<NfseRow, 'id' | 'n_dps' | 'status' | 'chave' | 'n_nfse' | 'erros' | 'created_at' | 'ambiente' | 'serie' | 'substitui'> & { substitui?: string; tomador_doc: string | null; descricao: string }, idFor: (n: number) => string) {
   for (let attempt = 0; attempt < 4; attempt++) {
     const { data: last, error } = await admin.from('mei_nfse').select('n_dps').eq('user_id', userId).eq('ambiente', amb).eq('serie', DPS_SERIE)
       .order('n_dps', { ascending: false }).limit(1).maybeSingle();
@@ -55,6 +58,8 @@ async function reserve(admin: SupabaseClient, userId: string, amb: Ambiente, bas
       user_id: userId, ambiente: amb, serie: DPS_SERIE, n_dps: n, id_dps: idFor(n), status: 'enviando', ...base,
     }).select(NFSE_COLUMNS).single();
     if (!insErr) return data as NfseRow;
+    // índice mei_nfse_substitui_viva: já existe uma troca em andamento para a mesma nota
+    if (insErr.code === '23505' && insErr.message.includes('substitui')) throw new DpsError('Já existe uma troca em andamento para esta nota.');
     if (insErr.code !== '23505') throw new Error(`mei_nfse: ${insErr.message}`);
   }
   throw new Error('mei_nfse: não consegui reservar o número da DPS');
@@ -105,13 +110,24 @@ export async function emitNfse(admin: SupabaseClient, userId: string, input: Omi
     descricao: codes.description.slice(0, 2000), competencia: input.date,
   }, (n) => dps(n).id);
 
-  const { xml } = dps(row.n_dps);
+  return transmit(admin, row, dps(row.n_dps).xml, cert, opts.transport);
+}
+
+/** A Sefin já cancelou a nota antiga ao autorizar a nova: aqui só acertamos o nosso registro. */
+async function settleReplaced(admin: SupabaseClient, row: { substitui?: string | null }) {
+  if (row.substitui) await update(admin, row.substitui, { status: 'substituida' });
+}
+
+/** Assina, guarda e envia a DPS já numerada. */
+async function transmit(admin: SupabaseClient, row: NfseRow, xml: string, cert: NonNullable<Awaited<ReturnType<typeof loadForSigning>>>, transport?: Transport): Promise<EmitOutcome> {
   const signed = signXml(xml, 'infDPS', cert.keyPem, cert.certPem);
   await update(admin, row.id, { xml_dps: signed });
   try {
-    const r = await sendDps(amb, cert, signed, opts.transport);
+    const r = await sendDps(row.ambiente, cert, signed, transport);
     if (r.kind === 'autorizada') {
-      return { kind: 'enviada', row: await update(admin, row.id, { status: 'autorizada', chave: r.chave, n_nfse: nfseNumber(r.xml), xml_nfse: r.xml, erros: r.alerts.length ? r.alerts : null }) };
+      const done = await update(admin, row.id, { status: 'autorizada', chave: r.chave, n_nfse: nfseNumber(r.xml), xml_nfse: r.xml, erros: r.alerts.length ? r.alerts : null });
+      await settleReplaced(admin, row);
+      return { kind: 'enviada', row: done };
     }
     return { kind: 'enviada', row: await update(admin, row.id, { status: 'rejeitada', erros: r.errors }) };
   } catch (e) {
@@ -121,9 +137,65 @@ export async function emitNfse(admin: SupabaseClient, userId: string, input: Omi
 }
 
 async function ownRow(admin: SupabaseClient, userId: string, id: string) {
-  const { data, error } = await admin.from('mei_nfse').select('id,ambiente,status,chave,id_dps').eq('id', id).eq('user_id', userId).maybeSingle();
+  const { data, error } = await admin.from('mei_nfse').select('id,ambiente,status,chave,id_dps,substitui').eq('id', id).eq('user_id', userId).maybeSingle();
   if (error) throw new Error(`mei_nfse: ${error.message}`);
-  return data as { id: string; ambiente: Ambiente; status: NfseRow['status']; chave: string | null; id_dps: string } | null;
+  return data as { id: string; ambiente: Ambiente; status: NfseRow['status']; chave: string | null; id_dps: string; substitui: string | null } | null;
+}
+
+/** Existe nota nova (ou envio em aberto) trocando esta? Devolve o aviso; se a nova já saiu, acerta o registro da antiga. */
+async function replacementBlock(admin: SupabaseClient, userId: string, id: string): Promise<string | null> {
+  const { data, error } = await admin.from('mei_nfse').select('status,substitui').eq('user_id', userId).eq('substitui', id);
+  if (error) throw new Error(`mei_nfse: ${error.message}`);
+  const rows = (data ?? []) as { status: NfseRow['status']; substitui: string }[];
+  if (rows.some((r) => ['autorizada', 'cancelada', 'substituida'].includes(r.status))) {
+    await settleReplaced(admin, { substitui: id });
+    return 'Esta nota já foi trocada por outra. Atualize a lista.';
+  }
+  return rows.some((r) => ['enviando', 'sem_resposta'].includes(r.status)) ? 'A troca desta nota ainda está sem resposta. Toque em Conferir na nota nova antes de continuar.' : null;
+}
+
+async function originalForFix(admin: SupabaseClient, userId: string, id: string) {
+  const { data, error } = await admin.from('mei_nfse').select('id,status,chave,valor,tomador_nome,tomador_doc,xml_dps').eq('id', id).eq('user_id', userId).maybeSingle();
+  if (error) throw new Error(`mei_nfse: ${error.message}`);
+  const row = data as { id: string; status: NfseRow['status']; chave: string | null; valor: number; tomador_nome: string | null; tomador_doc: string | null; xml_dps: string | null } | null;
+  return row && row.status === 'autorizada' && row.chave && row.xml_dps ? { ...row, chave: row.chave, xml_dps: row.xml_dps } : null;
+}
+
+const NOT_FIXABLE = 'Só dá para corrigir nota emitida pelo Jakash que ainda esteja valendo.';
+
+/** Dados atuais da nota, para abrir a tela de correção preenchida. */
+export async function correctionData(admin: SupabaseClient, userId: string, id: string): Promise<{ kind: 'erro'; message: string } | { kind: 'ok'; correcao: Correcao; temTomador: boolean }> {
+  const old = await originalForFix(admin, userId, id);
+  if (!old) return { kind: 'erro', message: NOT_FIXABLE };
+  const d = readDps(old.xml_dps);
+  return { kind: 'ok', correcao: toCorrecao(d), temTomador: d.tomador !== null };
+}
+
+/** Emite a nota corrigida no lugar da errada. Se a Sefin recusar, a antiga continua valendo. */
+export async function replaceNfse(admin: SupabaseClient, userId: string, id: string, correcao: Correcao, motivo: MotivoSubst, texto: string, opts: { now?: Date; transport?: Transport } = {}): Promise<EmitOutcome> {
+  const old = await originalForFix(admin, userId, id);
+  if (!old) return { kind: 'erro', message: NOT_FIXABLE };
+  const blocked = await replacementBlock(admin, userId, id);
+  if (blocked) return { kind: 'erro', message: blocked };
+  const { data: prof, error } = await admin.from('profiles').select('business_im').eq('id', userId).maybeSingle();
+  if (error) throw new Error(`profiles: ${error.message}`);
+  const cert = await loadForSigning(admin, userId);
+  if (!cert) return { kind: 'erro', message: 'Guarde um certificado A1 válido antes de corrigir a nota.' };
+  try {
+    const before = readDps(old.xml_dps);
+    if (!sameCompany(cert.cnpj, before.cnpj)) return { kind: 'erro', message: 'O CNPJ do certificado guardado é diferente do CNPJ da nota.' };
+    const data = applyCorrecao(before, correcao, (prof as { business_im: string | null } | null)?.business_im ?? null);
+    const now = opts.now ?? new Date();
+    const dps = (numero: number) => buildDps({ ...data, serie: DPS_SERIE, numero, emitidaEm: now, subst: { chave: old.chave, motivo, texto } });
+    dps(1); // confere tudo antes de gastar um número
+    const row = await reserve(admin, userId, data.ambiente, {
+      valor: Number(old.valor), tomador_nome: old.tomador_nome, tomador_doc: old.tomador_doc, descricao: data.descricao, competencia: data.competencia, substitui: old.id,
+    }, (n) => dps(n).id);
+    return await transmit(admin, row, dps(row.n_dps).xml, cert, opts.transport);
+  } catch (e) {
+    if (e instanceof DpsError) return { kind: 'erro', message: e.message };
+    throw e;
+  }
 }
 
 /** Para nota "sem_resposta": pergunta à Sefin se a DPS virou nota. */
@@ -136,7 +208,9 @@ export async function checkNfse(admin: SupabaseClient, userId: string, id: strin
     const chave = await chaveForDps(row.ambiente, cert, row.id_dps, transport);
     if (!chave) return { kind: 'ok', row: await update(admin, id, { status: 'rejeitada', erros: [{ code: '', text: 'A Sefin Nacional não gerou nota para este envio. Pode emitir de novo.' }] }) };
     const xml = await fetchNfse(row.ambiente, cert, chave, transport).catch(() => null);
-    return { kind: 'ok', row: await update(admin, id, { status: 'autorizada', chave, xml_nfse: xml, n_nfse: xml ? nfseNumber(xml) : null, erros: null }) };
+    const done = await update(admin, id, { status: 'autorizada', chave, xml_nfse: xml, n_nfse: xml ? nfseNumber(xml) : null, erros: null });
+    await settleReplaced(admin, row);
+    return { kind: 'ok', row: done };
   } catch (e) {
     if (e instanceof SefinUnreachable) return { kind: 'erro', message: 'A Sefin Nacional ainda não respondeu. Tente de novo em alguns minutos.' };
     throw e;
@@ -146,6 +220,8 @@ export async function checkNfse(admin: SupabaseClient, userId: string, id: strin
 export async function cancelNfse(admin: SupabaseClient, userId: string, id: string, motivo: '1' | '2' | '9', texto: string, opts: { now?: Date; transport?: Transport } = {}): Promise<{ kind: 'erro'; message: string } | { kind: 'ok'; row: NfseRow }> {
   const row = await ownRow(admin, userId, id);
   if (!row || row.status !== 'autorizada' || !row.chave) return { kind: 'erro', message: 'Só dá para cancelar nota autorizada.' };
+  const blocked = await replacementBlock(admin, userId, id);
+  if (blocked) return { kind: 'erro', message: blocked };
   const cert = await loadForSigning(admin, userId);
   if (!cert) return { kind: 'erro', message: 'Guarde um certificado A1 válido antes de cancelar.' };
   let built;
@@ -163,11 +239,11 @@ export async function cancelNfse(admin: SupabaseClient, userId: string, id: stri
 }
 
 /** XML para o PDF. Se a nota foi autorizada mas o XML não veio na hora, busca de novo na Sefin e guarda. */
-export async function nfsePdfSource(admin: SupabaseClient, userId: string, id: string, transport?: Transport): Promise<{ kind: 'erro'; message: string } | { kind: 'ok'; xml: string; cancelada: boolean }> {
+export async function nfsePdfSource(admin: SupabaseClient, userId: string, id: string, transport?: Transport): Promise<{ kind: 'erro'; message: string } | { kind: 'ok'; xml: string; marca: 'cancelada' | 'substituida' | null }> {
   const { data, error } = await admin.from('mei_nfse').select('ambiente,status,chave,xml_nfse').eq('id', id).eq('user_id', userId).maybeSingle();
   if (error) throw new Error(`mei_nfse: ${error.message}`);
   const row = data as { ambiente: Ambiente; status: NfseRow['status']; chave: string | null; xml_nfse: string | null } | null;
-  if (!row || !row.chave || !['autorizada', 'cancelada'].includes(row.status)) return { kind: 'erro', message: 'Esta nota não tem PDF.' };
+  if (!row || !row.chave || !['autorizada', 'cancelada', 'substituida'].includes(row.status)) return { kind: 'erro', message: 'Esta nota não tem PDF.' };
   let xml = row.xml_nfse;
   if (!xml) {
     const cert = await loadForSigning(admin, userId);
@@ -175,5 +251,5 @@ export async function nfsePdfSource(admin: SupabaseClient, userId: string, id: s
     if (!xml) return { kind: 'erro', message: 'Ainda não consegui o arquivo da nota na Sefin. Tente de novo em alguns minutos.' };
     await update(admin, id, { xml_nfse: xml });
   }
-  return { kind: 'ok', xml, cancelada: row.status === 'cancelada' };
+  return { kind: 'ok', xml, marca: row.status === 'cancelada' || row.status === 'substituida' ? row.status : null };
 }

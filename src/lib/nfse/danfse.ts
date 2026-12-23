@@ -47,16 +47,17 @@ const city = (code: string) => { const c = code ? cityName(code) : null; return 
 const pick = (map: Record<string, string>, v: string) => (v === '' ? '' : (map[v] ?? v));
 const sum = (...vs: string[]) => (vs.every((v) => v === '') ? '' : vs.reduce((t, v) => t + Number(v || 0), 0).toFixed(2));
 
-// Descrições dos códigos, como no gerador oficial.
+// Descrições dos códigos, conferidas com os esquemas XSD oficiais (tiposSimples v1.01).
 const SIMPLES = { '1': '1 - Não Optante', '2': '2 - Optante - MEI', '3': '3 - Optante - ME/EPP' };
-const APURACAO = { '1': '1 - Regime de apuração dos tributos federais e municipal pelo SN', '2': '2 - Regime de apuração dos tributos federais pelo SN e ISSQN por fora do SN' };
+const APURACAO = { '1': '1 - Regime de apuração dos tributos federais e municipal pelo SN', '2': '2 - Regime de apuração dos tributos federais pelo SN e ISSQN por fora do SN', '3': '3 - Regime de apuração dos tributos federais e municipal por fora do SN' };
 const ISSQN = { '1': 'Operação Tributável', '2': 'Imunidade', '3': 'Exportação de Serviço', '4': 'Não Incidência' };
 const RETENCAO = { '1': 'Não Retido', '2': 'Retido pelo Tomador', '3': 'Retido pelo Intermediário' };
 const REGIME_ESPECIAL = { '0': 'Nenhum', '1': 'Ato Cooperado (Cooperativa)', '2': 'Estimativa', '3': 'Microempresa Municipal', '4': 'Notário ou Registrador', '5': 'Profissional Autônomo', '6': 'Sociedade de Profissionais', '9': 'Outros' };
 const SUSPENSAO = { '1': 'Exigibilidade Suspensa por Decisão Judicial', '2': 'Exigibilidade Suspensa por Processo Administrativo' };
 const EMITENTE = { '1': 'Prestador', '2': 'Tomador', '3': 'Intermediário' };
-const SITUACAO = { '100': 'NFS-e Regular', '101': 'NFS-e Cancelada', '102': 'NFS-e Substituída', '103': 'NFS-e de Decisão Judicial ou Administrativa', '104': 'NFS-e Emitida em Contingência', '105': 'NFS-e de Ajuste' };
-const FINALIDADE = { '0': 'NFS-e regular', '1': 'NFS-e de substituição', '2': 'NFS-e de ajuste' };
+// O gerador da Receita usa outros nomes aqui, que não existem no esquema (TStat): vale o esquema.
+const SITUACAO = { '100': 'NFS-e Gerada', '102': 'NFS-e de Decisão Judicial', '103': 'NFS-e Avulsa', '107': 'NFS-e MEI' };
+const FINALIDADE = { '0': 'NFS-e regular' };
 const GERADOR = { '1': 'Prefeitura', '2': 'Sistema Nacional NFS-e' };
 const PIS_COFINS = { '0': 'PIS/COFINS/CSLL Não Retidos', '1': 'PIS/COFINS Retidos', '2': 'PIS/COFINS Não Retidos', '3': 'PIS/COFINS/CSLL Retidos', '4': 'PIS/COFINS Retidos, CSLL Não Retido', '5': 'PIS Retido, COFINS/CSLL Não Retido', '6': 'COFINS Retido, PIS/CSLL Não Retido', '7': 'PIS Não Retido, COFINS/CSLL Retidos', '8': 'PIS/COFINS Não Retidos, CSLL Retido', '9': 'COFINS Não Retido, PIS/CSLL Retidos' };
 
@@ -159,7 +160,7 @@ function party(s: Sheet, top: number, title: string, p: Node | null, withIm: boo
 
 export type Danfse = { pdf: Uint8Array; filename: string };
 
-export async function buildDanfse(xml: string, opts: { cancelada?: boolean } = {}): Promise<Danfse> {
+export async function buildDanfse(xml: string, opts: { marca?: 'cancelada' | 'substituida' | null } = {}): Promise<Danfse> {
   const root = new DOMParser().parseFromString(xml, 'text/xml').documentElement as Node | null;
   const inf = first(root, 'infNFSe');
   const chave = (inf?.getAttribute('Id') ?? '').replace(/^NFS/, '');
@@ -210,7 +211,7 @@ export async function buildDanfse(xml: string, opts: { cancelada?: boolean } = {
   id(2.96, 1, 'SÉRIE DA DPS', val(dps, 'serie'));
   id(2.96, 2, 'DATA E HORA DA EMISSÃO DA DPS', dateTime(val(dps, 'dhEmi')));
   id(3.65, 0, 'EMITENTE DA NFS-e', pick(EMITENTE, val(dps, 'tpEmit')), true);
-  id(3.65, 1, 'SITUAÇÃO DA NFS-e', opts.cancelada ? SITUACAO['101'] : pick(SITUACAO, val(inf, 'cStat')));
+  id(3.65, 1, 'SITUAÇÃO DA NFS-e', pick(SITUACAO, val(inf, 'cStat')));
   id(3.65, 2, 'FINALIDADE', pick(FINALIDADE, val(dpsIbs, 'finNFSe')));
   const png = await QRCode.toBuffer(`https://www.nfse.gov.br/ConsultaPublica/?tpc=1&chave=${chave}`, { margin: 0, width: 300, errorCorrectionLevel: 'M' });
   page.drawImage(await pdf.embedPng(png), { x: 17.39 * PT, y: A4[1] - 3.48 * PT, width: 1.9 * PT, height: 1.9 * PT });
@@ -354,7 +355,7 @@ export async function buildDanfse(xml: string, opts: { cancelada?: boolean } = {
   [...extraLines, ...s.lines(totals, RIGHT - LEFT, 2, 6.5)].forEach((l, i) => s.text(l, LEFT + 0.08, y + 0.45 + i * INFO_LINE, 6.5));
 
   // Marca d'água em cinza (K35), na diagonal
-  if (opts.cancelada) page.drawText('CANCELADA', { x: 100, y: 230, size: 80, font: s.regular, color: rgb(0.65, 0.65, 0.65), rotate: degrees(52), opacity: 0.55 });
+  if (opts.marca) page.drawText(opts.marca === 'cancelada' ? 'CANCELADA' : 'SUBSTITUÍDA', { x: 100, y: 230, size: opts.marca === 'cancelada' ? 80 : 72, font: s.regular, color: rgb(0.65, 0.65, 0.65), rotate: degrees(52), opacity: 0.55 });
 
   return { pdf: await pdf.save(), filename: `NFSe_${val(inf, 'nNFSe') || 'nota'}_${chave.slice(-8)}.pdf` };
 }
