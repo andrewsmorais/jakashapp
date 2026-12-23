@@ -14,6 +14,7 @@ import { brl, currentMonth, monthRange, formatDateBR, daysUntil, todayISO } from
 import { Card, Progress, Empty, MonthNav } from "@/components/ui/page";
 import { FirstWeek } from "@/components/growth/FirstWeek";
 import { HomeShortcuts } from "@/components/HomeShortcuts";
+import { HomeTaxMeter } from "@/components/mei/HomeTaxMeter";
 import { InstitutionBadge } from "@/components/InstitutionBadge";
 import { MonthlyInsight } from "@/components/growth/MonthlyInsight";
 import { loadLogos } from "@/lib/logoImage";
@@ -152,6 +153,8 @@ export default function DashboardPage() {
       <FirstWeek />
       <MonthlyInsight />
       <HomeShortcuts />
+
+      <HomeTaxMeter hide={hide} />
 
       {/* Saldo atual */}
       <div className="rounded-[28px] p-6 mb-4 text-white shadow-xl shadow-brand-dark/30 bg-gradient-to-br from-[#6C6CF5] via-[#7C6CF7] to-brand-soft dark:from-brand-vivid dark:via-brand-vivid dark:to-brand-vivid dark:shadow-none flex items-center gap-4">

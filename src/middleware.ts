@@ -6,7 +6,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 //  2) logado mas sem assinatura (Mensal ou Anual) -> /assinar. Só o dono (is_admin) entra sem assinar.
 // A regra de quem pode entrar fica no banco (função has_app_access). As rotas /api cuidam da própria autenticação;
 // páginas públicas (login, cadastro, contador, termos etc.) ficam livres.
-const PROTECTED = ['/motorista', '/admin', '/dashboard', '/transacoes', '/contas-bancarias', '/cartoes', '/parcelamentos', '/comprar', '/viagem', '/relatorios', '/planejamento', '/limites', '/contas', '/dividas', '/metas', '/reserva', '/investimentos', '/chat', '/importar', '/mei', '/menu', '/categorias', '/configuracoes', '/bem-vindo', '/simulador'];
+const PROTECTED = ['/motorista', '/admin', '/dashboard', '/transacoes', '/contas-bancarias', '/cartoes', '/parcelamentos', '/comprar', '/viagem', '/relatorios', '/planejamento', '/limites', '/contas', '/dividas', '/metas', '/reserva', '/investimentos', '/chat', '/importar', '/mei', '/menu', '/categorias', '/configuracoes', '/bem-vindo', '/simulador', '/juros'];
 
 // Telas do app que abrem mesmo sem assinatura.
 const NO_PLAN_OK = ['/configuracoes/dados'];
@@ -33,8 +33,6 @@ export async function middleware(request: NextRequest) {
   const isProtected = PROTECTED.some((p) => path === p || path.startsWith(p + '/'));
   // Não há landing neste repositório (ela fica em outro): quem abre o endereço do app cai no painel (logado) ou no login.
   if (path === '/') return NextResponse.redirect(new URL((user ? '/dashboard' : '/login') + request.nextUrl.search, request.url));
-  // Pacote MEI saiu do app (só uso pessoal): quem abrir um link antigo vai para o início.
-  if (path === '/mei' || path.startsWith('/mei/')) return NextResponse.redirect(new URL('/dashboard', request.url));
   if ((isProtected || path === '/assinar') && !user) {
     const login = new URL('/login', request.url);
     login.searchParams.set('next', path + request.nextUrl.search);

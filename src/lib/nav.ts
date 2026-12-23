@@ -1,6 +1,6 @@
 // Fonte única da navegação: o menu lateral, a tela "Tudo" (/menu) e as abas das telas usam esta lista.
 import {
-  Home, Send, ShoppingCart, CalendarClock, Landmark, Wallet, PiggyBank, Gauge, FileText, Sparkles, Settings, Car, Calculator, type LucideIcon,
+  Home, Send, ShoppingCart, CalendarClock, Landmark, Wallet, PiggyBank, Gauge, FileText, Sparkles, Settings, Car, Calculator, Briefcase, Receipt, Percent, type LucideIcon,
 } from "lucide-react";
 
 export type NavItem = {
@@ -10,6 +10,8 @@ export type NavItem = {
   href: string;
   /** Rotas que deixam o item marcado como ativo (inclui `href`). */
   match: string[];
+  /** Sub-rotas que têm item próprio no menu e não marcam este. */
+  except?: string[];
 };
 export type NavGroup = { title: string; items: NavItem[]; /** Só aparece para quem usa o app para a empresa. */ mei?: boolean };
 
@@ -51,6 +53,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { icon: Wallet, label: "Contas e cartões", href: "/contas-bancarias", match: hrefs("contas") },
       { icon: Landmark, label: "Dívidas", href: "/dividas", match: ["/dividas"] },
+      { icon: Percent, label: "Juros", href: "/juros", match: ["/juros"] },
       { icon: PiggyBank, label: "Guardar", href: "/metas", match: hrefs("guardar") },
     ],
   },
@@ -59,6 +62,14 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { icon: Gauge, label: "Orçamento do mês", href: "/limites", match: hrefs("orcamento") },
       { icon: FileText, label: "Relatórios", href: "/relatorios", match: ["/relatorios"] },
+    ],
+  },
+  {
+    title: "MINHA EMPRESA",
+    mei: true,
+    items: [
+      { icon: Briefcase, label: "Pacote MEI", href: "/mei", match: ["/mei"], except: ["/mei/impostos"] },
+      { icon: Receipt, label: "Impostos", href: "/mei/impostos", match: ["/mei/impostos"] },
     ],
   },
   {
@@ -76,7 +87,8 @@ export const NAV_FOOTER: NavItem[] = [
 
 export const groupsFor = (isMei: boolean): NavGroup[] => NAV_GROUPS.filter((g) => !g.mei || isMei);
 
-export const isNavActive = (item: NavItem, pathname: string): boolean => item.match.some((m) => pathname === m || pathname.startsWith(`${m}/`));
+const under = (pathname: string) => (m: string) => pathname === m || pathname.startsWith(`${m}/`);
+export const isNavActive = (item: NavItem, pathname: string): boolean => item.match.some(under(pathname)) && !item.except?.some(under(pathname));
 
 /** Barra de baixo no celular: o "+" fica no meio, entre as duas primeiras e as duas últimas. */
 export const MOBILE_TABS: { left: NavItem[]; right: NavItem[] } = {

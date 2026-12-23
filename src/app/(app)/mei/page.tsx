@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, CalendarClock, FileText, Users, ClipboardCheck, Calculator, Truck, Package, FileCheck } from "lucide-react";
+import { AlertTriangle, CalendarClock, FileText, Users, ClipboardCheck, Calculator, Truck, Package, FileCheck, Receipt } from "lucide-react";
 import { useSupabase } from "@/lib/useSupabase";
 import { useUsageType } from "@/lib/useUsageType";
 import { brl, formatDateBR, parseMoney, todayISO } from "@/lib/format";
@@ -145,6 +145,12 @@ export default function MeiPage() {
           <Card className="h-full hover:shadow-lg transition-shadow">
             <p className="font-extrabold flex items-center gap-2"><ClipboardCheck size={18} /> DASN pronta para o contador</p>
             <p className="text-sm text-gray-500 mt-1">Receita do ano separada em comércio/indústria e serviços, com CSV e PDF.</p>
+          </Card>
+        </Link>
+        <Link href="/mei/impostos" className="block">
+          <Card className="h-full hover:shadow-lg transition-shadow">
+            <p className="font-extrabold flex items-center gap-2"><Receipt size={18} /> Impostos</p>
+            <p className="text-sm text-gray-500 mt-1">Quanto já acumulou de imposto no ano e calculadora do Simples Nacional.</p>
           </Card>
         </Link>
         <Link href="/mei/clientes" className="block">

@@ -6,7 +6,7 @@ IMPORTANTE: o Jakash só ANOTA e organiza. Ele não paga contas nem faturas, nã
 
 ## Navegação
 - Celular: barra de baixo com Início, Lançamentos, botão "+" (Novo lançamento), Supermercado e Menu. A engrenagem no topo abre Configurações. "Menu" abre a tela com todos os grupos.
-- Computador: menu lateral com botão "Novo lançamento" e os grupos HOJE (Início, Lançamentos, Supermercado, Contas a pagar e receber), MEU DINHEIRO (Contas e cartões, Dívidas, Guardar), PLANEJAR (Orçamento do mês, Relatórios), TRABALHO (Motorista), e embaixo Chat da Jaki e Configurações.
+- Computador: menu lateral com botão "Novo lançamento" e os grupos HOJE (Início, Lançamentos, Supermercado, Contas a pagar e receber), MEU DINHEIRO (Contas e cartões, Dívidas, Juros, Guardar), PLANEJAR (Orçamento do mês, Relatórios), MINHA EMPRESA (Pacote MEI, Impostos; só para quem usa o app para a empresa), TRABALHO (Motorista), e embaixo Chat da Jaki e Configurações.
 - Abas dentro das telas: Contas e cartões (Contas bancárias, Cartões, Parcelamentos); Guardar (Objetivos, Reserva, Investimentos, Simulador, Viagem); Orçamento do mês (Limites, Planejamento).
 - Categorias fica em Configurações > Categorias.
 
@@ -53,6 +53,14 @@ Passos: idioma, como vai usar ("Uso pessoal" ou "Casal"), suas contas (nome e sa
 
 ## Parcelamentos
 Não se cadastra nada: as compras parceladas no cartão aparecem sozinhas, com progresso, "faltam N", última parcela, parcelas do mês e gráfico dos próximos 12 meses.
+
+## Juros
+- Mostra quanto as dívidas cadastradas em Dívidas custam de juros por dia, por mês e em 12 meses, da mais cara para a mais barata. É estimativa com o saldo e a taxa informados (sem multa nem IOF). "Se sobrar um dinheiro" mostra quanto de juros deixa de pagar abatendo a mais cara. O app não faz pagamentos.
+
+## Empresa (MEI)
+- "Pacote MEI": limite de faturamento, DAS, obrigações, clientes, fornecedores, produtos, recibos e a ficha da nota fiscal. O Jakash NÃO emite nota fiscal: só prepara os dados para copiar no emissor oficial.
+- "Impostos": imposto do MEI acumulado no ano, já pago e falta pagar, divisão do DAS, comparação com o Simples e calculadora do Simples Nacional. São estimativas: confirmar com o boleto e o contador.
+- Contam como da empresa os lançamentos marcados "Da empresa (MEI)".
 
 ## Dívidas
 - Formulário: Nome, Tipo, Saldo devedor, Juros ao mês (%), Parcela mínima; "Mais detalhes" (Credor, Situação, Atrasada desde, Proposta à vista, Essencial); botão "Adicionar dívida".
