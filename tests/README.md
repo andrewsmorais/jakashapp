@@ -1,5 +1,6 @@
 # Testes
 
+- `npm run test:nfse` — emissão da nota de serviço (NFS-e Nacional) do MEI: DPS conferida nos XSD oficiais dos dois ambientes (`tests/fixtures/nfse-xsd`), assinatura, cancelamento, TLS mútuo contra um servidor local e o fluxo completo (numeração, autorizada, recusada, sem resposta, conferir, cancelar) com banco e Sefin de mentira. Precisa de `openssl` e `xmllint`. Não usa rede de fora nem banco.
 - `npm run test:cert` — cofre do certificado A1: leitura do .pfx (formato novo e antigo), recusas (senha, vencido, fora da ICP-Brasil, e-CPF) e criptografia. Precisa do `openssl` instalado. Não usa rede nem banco.
 - `npm run test:cnpj` — leitura da consulta de CNPJ e escolha da atividade pelo CNAE. Não usa rede.
 - `npm run test:impostos` — calculadora do Simples Nacional (anexos, faixas, Fator R), DAS do MEI e painel de juros. Não usa rede nem banco.

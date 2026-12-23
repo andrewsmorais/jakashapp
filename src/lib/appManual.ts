@@ -61,6 +61,7 @@ Não se cadastra nada: as compras parceladas no cartão aparecem sozinhas, com p
 - Teto do MEI: R$ 81 mil em 2026, R$ 110 mil em 2027 e R$ 140 mil a partir de 2028 (LC 238/2026). "Pacote MEI" > "Novidades da lei" resume as mudanças, com fontes oficiais.
 - Em "Pacote MEI" > "Dados do MEI": digite o CNPJ, toque em "Buscar dados pelo CNPJ", confira e salve (nome, atividade, data de abertura e endereço). Os dados são públicos e podem estar desatualizados.
 - "Pacote MEI": limite de faturamento, DAS, obrigações, clientes, fornecedores, produtos, recibos e a ficha da nota fiscal. O Jakash NÃO emite nota fiscal: só prepara os dados para copiar no emissor oficial.
+- Emissão de nota pelo próprio app: em construção, só para a conta do dono. Para os clientes, o Jakash ainda NÃO emite nota: monta a "Ficha da nota fiscal" para copiar no emissor oficial.
 - "Impostos": imposto do MEI acumulado no ano, já pago e falta pagar, divisão do DAS, comparação com o Simples e calculadora do Simples Nacional. São estimativas: confirmar com o boleto e o contador.
 - Contam como da empresa os lançamentos marcados "Da empresa (MEI)".
 

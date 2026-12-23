@@ -601,6 +601,22 @@ function buildProduto(i: FichaInput): Ficha {
 
 const sortIssues = (list: FichaIssue[]): FichaIssue[] => [...list].sort((a, b) => (a.level === b.level ? 0 : a.level === "obrigatorio" ? -1 : 1));
 
+/** Códigos do serviço já resolvidos (ajuste da ficha ou o que vem das linhas), para a emissão pelo app. */
+export function serviceCodes(i: FichaInput): { ctribNac: string; nbs: string; municipalCode: string; city: string; description: string } {
+  const ov = i.service ?? {};
+  const pick = (o: string | undefined, vs: (string | null | undefined)[], n: (v: string | null | undefined) => string | null) => {
+    const r = pickCode(o, vs, n);
+    return r.valid && !r.conflict ? r.value : "";
+  };
+  return {
+    ctribNac: pick(ov.ctribNac, i.lines.map((l) => l.ctribNac), normalizeCTribNac),
+    nbs: pick(ov.nbs, i.lines.map((l) => l.nbs), normalizeNbs),
+    municipalCode: pick(ov.municipalCode, i.lines.map((l) => l.municipalCode), (v) => (v ?? "").trim() || null),
+    city: (ov.city ?? "").trim() || (i.prestador.business_municipio ?? "").trim(),
+    description: serviceDescription(i.lines),
+  };
+}
+
 export function buildFicha(input: FichaInput): Ficha {
   return input.kind === "servico" ? buildServico(input) : buildProduto(input);
 }

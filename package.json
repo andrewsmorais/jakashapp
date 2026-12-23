@@ -18,6 +18,7 @@
     "test:suppliers": "tsx --tsconfig tsconfig.json tests/mei-suppliers.test.ts",
     "test:nota": "tsx --tsconfig tsconfig.json tests/mei-nota.test.ts",
     "test:security": "tsx --tsconfig tsconfig.json tests/security-fixes.test.ts",
+    "test:nfse": "tsx --tsconfig tsconfig.json tests/nfse.test.ts && tsx --tsconfig tsconfig.json tests/nfse-emit.test.ts",
     "test:cert": "tsx --tsconfig tsconfig.json tests/cert-vault.test.ts",
     "test:cnpj": "tsx --tsconfig tsconfig.json tests/cnpj.test.ts",
     "test:impostos": "tsx --tsconfig tsconfig.json tests/impostos-juros.test.ts",
@@ -56,6 +57,7 @@
     "tailwind-merge": "^3.7.0",
     "unpdf": "^1.8.1",
     "web-push": "^3.6.7",
+    "xml-crypto": "^6.4.0",
     "zod": "^4.6.7",
     "zustand": "^5.0.15"
   },

@@ -10,6 +10,8 @@ import {
   type CatalogItem, type NotaKind, type NotaLine, type PrestadorForm, type PrestadorInput, type ServiceOverrides, type TomadorInput,
 } from "@/lib/meiNota";
 import { FichaView } from "@/components/mei/FichaView";
+import { NfseEmitter } from "@/components/mei/NfseEmitter";
+import { useIsAdmin } from "@/lib/useIsAdmin";
 import { BackTitle, Card, Empty, ErrorNote, Label, btnCls, btnGhostCls, inputCls } from "@/components/ui/page";
 
 type Prof = PrestadorInput & { mei_activity: string };
@@ -32,6 +34,7 @@ const clientToTomador = (c: ClientRow): TomadorInput => ({
 
 export default function NotaPage() {
   const { supabase, userId, ready } = useSupabase();
+  const isAdmin = useIsAdmin();
   const today = todayISO();
   const [prof, setProf] = useState<Prof | null>(null);
   const [clients, setClients] = useState<ClientRow[]>([]);
@@ -298,6 +301,13 @@ export default function NotaPage() {
           )}
 
           <FichaView ficha={ficha} generatedOn={today} />
+
+          {isAdmin && kind === "servico" && (
+            <NfseEmitter ready={ficha.ready} input={{
+              date, tomador, discount: discountValue, service: ov,
+              lines: lines.map((l) => ({ itemId: l.itemId ?? null, name: l.name, description: l.description ?? null, quantity: l.quantity, unitPrice: l.unitPrice, unit: l.unit ?? null, ctribNac: l.ctribNac ?? null, nbs: l.nbs ?? null, municipalCode: l.municipalCode ?? null })),
+            }} />
+          )}
 
           <Card>
             <h2 className="font-extrabold text-lg flex items-center gap-2"><Receipt size={18} /> Registrar como recibo</h2>
