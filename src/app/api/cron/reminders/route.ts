@@ -6,7 +6,7 @@ import { liveGrantUserIds } from '@/lib/accessGrants';
 import { addDays, type CardCfg } from '@/lib/cards';
 import { brl } from '@/lib/format';
 import {
-  billItems, buildReminder, cardItems, finalInstallmentItems, meiItems, offsetFor, targetDateFor, todayInSaoPaulo,
+  billItems, buildReminder, cardItems, earlyItems, finalInstallmentItems, meiItems, offsetFor, targetDateFor, todayInSaoPaulo,
   type BillLite, type CardDueRow, type DueItem, type InstallmentLite,
 } from '@/lib/reminders';
 import { pushConfigured, sendPush } from '@/lib/push';
@@ -145,6 +145,16 @@ export async function GET(request: Request) {
     const cardsBy = new Map<string, CardDueRow[]>();
     for (const r of cardRows) cardsBy.set(r.user_id, [...(cardsBy.get(r.user_id) ?? []), r]);
 
+    // Vencimento dos certificados digitais (só a data). Sem a tabela ou com erro, os outros avisos seguem.
+    const certBy = new Map<string, string>();
+    try {
+      const certs = await readAll<{ user_id: string; not_after: string }>((from, to) =>
+        admin.from('company_certificates').select('user_id,not_after').order('user_id').range(from, to));
+      for (const c of certs) certBy.set(c.user_id, c.not_after);
+    } catch (e) {
+      console.error('[reminders] certificados', (e as Error).message);
+    }
+
     // 4. Um aviso por usuário.
     let withItems = 0;
     let timedOut = false;
@@ -162,6 +172,7 @@ export async function GET(request: Request) {
         ...(p.usage_type === 'empresarial' || p.usage_type === 'ambos'
           ? meiItems(target, (billsBy.get(p.id) ?? []).some((b) => b.type === 'expense' && b.due_date === target && /^das/i.test(b.description)))
           : []),
+        ...earlyItems(today, certBy.get(p.id) ?? null, p.usage_type === 'empresarial' || p.usage_type === 'ambos'),
       ];
       const reminder = buildReminder(items, offset, target);
       if (!reminder) return;

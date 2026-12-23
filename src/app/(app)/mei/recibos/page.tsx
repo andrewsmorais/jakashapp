@@ -7,9 +7,10 @@ import { brl, formatDateBR, todayISO } from "@/lib/format";
 import { BackTitle, Card, Empty, ErrorNote, Label, inputCls, btnCls, btnGhostCls } from "@/components/ui/page";
 import { AlertTriangle, Plus, Printer } from "lucide-react";
 import { receiptNotesFor } from "@/lib/meiNota";
+import { findRate, loadTaxTable, taxExpired, taxLine, type TaxTable } from "@/lib/tributos";
 
 type MeiClient = { id: string; name: string };
-type CatalogOpt = { id: string; name: string; description: string | null; unit_price: number };
+type CatalogOpt = { id: string; name: string; description: string | null; unit_price: number; ncm: string | null; nbs: string | null; ctrib_nac: string | null };
 type Invoice = {
   id: string;
   invoice_number: number;
@@ -39,6 +40,29 @@ export default function RecibosPage() {
   const [invoiceDate, setInvoiceDate] = useState(today);
   const [notes, setNotes] = useState("");
 
+  // Tributos aproximados (opcional para o MEI): precisa do estado da empresa e de um item do catálogo com código.
+  const [uf, setUf] = useState("");
+  const [showTax, setShowTax] = useState(false);
+  const [table, setTable] = useState<TaxTable | null>(null);
+  useEffect(() => {
+    if (!ready || !userId) return;
+    supabase.from("profiles").select("business_uf").eq("id", userId).maybeSingle().then(({ data }) => setUf((data?.business_uf as string | null)?.toUpperCase() ?? ""));
+  }, [ready, userId, supabase]);
+  useEffect(() => { if (showTax && uf) loadTaxTable(uf).then(setTable); }, [showTax, uf]);
+
+  const item = catalog.find((c) => c.id === catalogId);
+  const rate = table && item ? findRate(table, item) : null;
+  const amount = parseFloat(value);
+  const expired = table ? taxExpired(table, today) : false;
+  const tax = showTax && table && rate && !expired && amount > 0 ? taxLine(amount, rate, table.v) : null;
+  const taxHelp = !showTax || tax ? null
+    : !uf ? "Falta o estado da empresa. No Pacote MEI, busque os dados pelo CNPJ e salve."
+    : !item ? "Escolha um produto ou serviço do catálogo."
+    : !table ? "Carregando a tabela…"
+    : expired ? `A tabela de impostos venceu em ${formatDateBR(table.ate)} e precisa ser atualizada no app.`
+    : !rate ? "Este item não tem código fiscal reconhecido. Confira em Produtos e serviços."
+    : "Informe o valor.";
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -62,7 +86,7 @@ export default function RecibosPage() {
     // Catálogo de produtos e serviços (opcional: se falhar, o recibo continua funcionando sem ele)
     const { data: catalogData } = await supabase
       .from("mei_items")
-      .select("id,name,description,unit_price")
+      .select("id,name,description,unit_price,ncm,nbs,ctrib_nac")
       .eq("archived", false)
       .order("name");
     setCatalog(((catalogData ?? []) as CatalogOpt[]).map((x) => ({ ...x, unit_price: Number(x.unit_price) })));
@@ -122,7 +146,8 @@ export default function RecibosPage() {
       client_name: selectedClientName,
       value: v,
       invoice_date: invoiceDate,
-      notes: notes.trim() || null,
+      // O imposto aproximado fica gravado no texto do recibo, com os valores do dia em que foi feito (limite de 500 letras).
+      notes: (tax ? `${notes.trim().slice(0, 499 - tax.length)}\n${tax}`.trim() : notes.trim()) || null,
     });
 
     if (err) {
@@ -278,6 +303,18 @@ export default function RecibosPage() {
             />
           </div>
 
+          {catalog.length > 0 && (
+            <div className="text-sm">
+              <label className="flex items-center gap-2 font-bold">
+                <input type="checkbox" checked={showTax} onChange={(e) => setShowTax(e.target.checked)} />
+                Mostrar imposto aproximado no recibo
+              </label>
+              <p className="text-xs text-gray-500 mt-1">Opcional para o MEI. É uma média do mercado para informar o cliente, não é o que você paga (você paga o DAS).</p>
+              {tax && <p className="text-xs mt-2">{tax}</p>}
+              {taxHelp && <p className="text-xs text-amber-700 dark:text-amber-300 mt-2">{taxHelp}</p>}
+            </div>
+          )}
+
           <button className={btnCls + " w-full sm:w-auto"} type="submit">
             <Plus size={16} className="inline mr-1.5" />
             Criar recibo #{nextNumber}
@@ -376,7 +413,7 @@ function generateInvoiceHtml(invoice: Invoice): string {
     .section-title { font-size: 12px; font-weight: bold; text-transform: uppercase; color: #666; margin-bottom: 10px; }
     .section-content { font-size: 14px; line-height: 1.6; }
     .client { font-weight: bold; }
-    .notes { font-style: italic; color: #666; font-size: 13px; }
+    .notes { font-style: italic; color: #666; font-size: 13px; white-space: pre-line; }
     .amount-section {
       display: flex;
       justify-content: space-between;

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, CalendarClock, FileText, Users, ClipboardCheck, Calculator, Truck, Package, FileCheck, Receipt, ShieldCheck, Stethoscope, GraduationCap } from "lucide-react";
+import { AlertTriangle, CalendarClock, FileText, Users, ClipboardCheck, Calculator, Truck, Package, FileCheck, Receipt, ShieldCheck, Stethoscope, GraduationCap, Radar, Bell } from "lucide-react";
 import { useSupabase } from "@/lib/useSupabase";
 import { useUsageType } from "@/lib/useUsageType";
 import { brl, formatDateBR, parseMoney, todayISO } from "@/lib/format";
@@ -12,6 +12,7 @@ import {
   ACTIVITY_LABEL, EMPTY_SUMMARY, MEI_DEFAULT_LIMIT, dasDueDate, limitForYear, limitStatus, meiCeiling, meiObligations, monthlySeries, planLimit, profitSummary,
   projectYearRevenue, reportMonthFor, toSummary, type MeiActivity, type YearSummary,
 } from "@/lib/mei";
+import { certificateNotice } from "@/lib/reminders";
 import { computeDas } from "@/lib/meiConstants";
 import { PixCharge, type PixProfile } from "@/components/mei/PixCharge";
 import { AccountantLinks } from "@/components/mei/AccountantLinks";
@@ -43,6 +44,13 @@ export default function MeiPage() {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [form, setForm] = useState({ business_name: "", business_cnpj: "", mei_activity: "servicos" as MeiActivity, mei_opened_on: "", mei_annual_limit: String(MEI_DEFAULT_LIMIT) });
+
+  const [certEnd, setCertEnd] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isAdmin) return;
+    fetch("/api/mei/certificado").then((r) => (r.ok ? r.json() : null)).then((j) => setCertEnd(j?.cert?.not_after ?? null)).catch(() => {});
+  }, [isAdmin]);
+  const certNotice = certificateNotice(certEnd, today);
 
   const [found, setFound] = useState<CnpjData | null>(null);
   const [searching, setSearching] = useState(false);
@@ -201,6 +209,12 @@ export default function MeiPage() {
             <p className="text-sm text-gray-500 mt-1">Teto novo do MEI e o que muda na nota fiscal em 2027.</p>
           </Card>
         </Link>
+        <Link href="/mei/radar" className="block">
+          <Card className="h-full hover:shadow-lg transition-shadow">
+            <p className="font-extrabold flex items-center gap-2"><Radar size={18} /> Radar da cidade</p>
+            <p className="text-sm text-gray-500 mt-1">O que saiu no diário oficial da sua cidade sobre MEI, nota, alvará e taxas.</p>
+          </Card>
+        </Link>
         {isAdmin && (
           <Link href="/mei/certificado" className="block">
             <Card className="h-full hover:shadow-lg transition-shadow">
@@ -330,6 +344,10 @@ export default function MeiPage() {
 
       <Card>
         <h2 className="font-extrabold text-lg flex items-center gap-2"><CalendarClock size={18} /> Obrigações</h2>
+        <Link href="/configuracoes" className="inline-flex items-center gap-1.5 mt-1 text-sm font-bold underline underline-offset-2"><Bell size={14} /> Escolher quando ser avisado</Link>
+        {certNotice && (
+          <Link href="/mei/certificado" className="mt-3 flex items-start gap-2 text-sm font-bold text-amber-700 dark:text-amber-300"><AlertTriangle size={16} className="shrink-0 mt-0.5" /> {certNotice}</Link>
+        )}
         <ul className="divide-y divide-gray-100 dark:divide-[#262626] mt-2">
           {obligations.map((o) => (
             <li key={o.key} className="py-3 flex items-start justify-between gap-3">

@@ -64,6 +64,9 @@ Não se cadastra nada: as compras parceladas no cartão aparecem sozinhas, com p
 - Em "Pacote MEI" > "Dados do MEI": digite o CNPJ, toque em "Buscar dados pelo CNPJ", confira e salve (nome, atividade, data de abertura e endereço). Os dados são públicos e podem estar desatualizados.
 - "Pacote MEI": limite de faturamento, DAS, obrigações, clientes, fornecedores, produtos, recibos e a ficha da nota fiscal. O Jakash NÃO emite nota fiscal: só prepara os dados para copiar no emissor oficial.
 - Emissão de nota pelo próprio app: em construção, só para a conta do dono. Para os clientes, o Jakash ainda NÃO emite nota: monta a "Ficha da nota fiscal" para copiar no emissor oficial.
+- "Pacote MEI" > "Radar da cidade": busca no diário oficial da cidade sobre MEI, nota e ISS, alvará e taxas (último ano). Não cobre todas as cidades. Precisa do CNPJ consultado nos dados do MEI.
+- "Pacote MEI" > "Recibos": escolhendo um item do catálogo com código fiscal, dá para marcar "Mostrar imposto aproximado" (tabela IBPT, Lei 12.741; opcional para o MEI e não é o que ele paga).
+- Avisos (Configurações > notificações): além das contas, avisa do DAS, do relatório mensal, da declaração anual (também 30 dias antes) e do certificado digital vencendo.
 - "Impostos": imposto do MEI acumulado no ano, já pago e falta pagar, divisão do DAS, comparação com o Simples e calculadora do Simples Nacional. São estimativas: confirmar com o boleto e o contador.
 - Contam como da empresa os lançamentos marcados "Da empresa (MEI)".
 
