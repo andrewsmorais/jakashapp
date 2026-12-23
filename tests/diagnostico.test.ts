@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { diagnosticar, type Respostas } from "@/lib/diagnostico";
 import { parseMoney } from "@/lib/format";
+import { isBusinessDay, meiObligations, nextBusinessDay } from "@/lib/mei";
 
 const base: Respostas = { temCnpj: false, ocupacao: "beleza", vende: "servico", faturamentoMes: 3000, empregados: 0, outraEmpresa: false, filial: false, clientes: "pf" };
 const d = (over: Partial<Respostas> = {}, today = "2026-12-23") => diagnosticar({ ...base, ...over }, today);
@@ -38,5 +39,14 @@ assert.ok(d({ temCnpj: true }).passos.every((p) => !p.titulo.startsWith("Abrir")
 for (const [typed, value] of [["3.000", 3000], ["81.000", 81000], ["1.234.567", 1234567], ["1.234,56", 1234.56], ["3000", 3000], ["3.5", 3.5], ["3.50", 3.5], ["0.125", 0.13], ["R$ 2.500", 2500]] as const) {
   assert.equal(parseMoney(typed), value, typed);
 }
+
+// DAS em dia útil: 20/12/2026 é domingo; 20/11 é feriado (sexta); sem ajuste em dia comum
+assert.equal(nextBusinessDay("2026-12-20"), "2026-12-21");
+assert.equal(nextBusinessDay("2026-11-20"), "2026-11-23");
+assert.equal(nextBusinessDay("2026-10-20"), "2026-10-20");
+assert.equal(isBusinessDay("2027-02-09"), false); // terça de Carnaval
+assert.equal(isBusinessDay("2027-03-26"), false); // Sexta-feira Santa
+assert.equal(meiObligations("2026-12-21").find((o) => o.key === "das")!.due, "2026-12-21");
+assert.equal(meiObligations("2026-12-22").find((o) => o.key === "das")!.due, "2027-01-20");
 
 console.log("diagnostico: ok");

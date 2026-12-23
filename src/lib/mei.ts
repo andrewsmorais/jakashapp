@@ -63,6 +63,39 @@ export function monthlySeries(rows: { month: number; revenue: number; expenses: 
   return { revenue, expenses };
 }
 
+// Feriados nacionais (e dias sem banco) que podem empurrar um vencimento. Feriado estadual ou da cidade não entra.
+const FIXED_HOLIDAYS = ["01-01", "04-21", "05-01", "09-07", "10-12", "11-02", "11-15", "11-20", "12-25"];
+const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+/** Domingo de Páscoa (algoritmo de Meeus), em milissegundos UTC. */
+function easter(y: number): number {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100;
+  const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7;
+  const n = h + l - 7 * Math.floor((a + 11 * h + 22 * l) / 451) + 114;
+  return Date.UTC(y, Math.floor(n / 31) - 1, (n % 31) + 1);
+}
+
+export function isBusinessDay(date: string): boolean {
+  const [y, m, d] = date.split("-").map(Number);
+  const ms = Date.UTC(y, m - 1, d);
+  const weekday = new Date(ms).getUTCDay();
+  if (weekday === 0 || weekday === 6 || FIXED_HOLIDAYS.includes(date.slice(5))) return false;
+  const e = easter(y);
+  // Carnaval (segunda e terça), Sexta-feira Santa e Corpus Christi
+  return ![-48, -47, -2, 60].some((offset) => iso(e + offset * 86400000) === date);
+}
+
+/** A própria data se for dia útil; senão, o próximo. */
+export function nextBusinessDay(date: string): string {
+  let cur = date;
+  while (!isBusinessDay(cur)) {
+    const [y, m, d] = cur.split("-").map(Number);
+    cur = iso(Date.UTC(y, m - 1, d + 1));
+  }
+  return cur;
+}
+
 export type Obligation = { key: "das" | "relatorio" | "dasn"; title: string; due: string; daysLeft: number; detail: string };
 
 function daysBetween(a: string, b: string): number {
@@ -76,16 +109,18 @@ const MONTH_NAMES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho",
 /** Próximas obrigações do MEI a partir de `today` (AAAA-MM-DD), da mais próxima para a mais distante. */
 export function meiObligations(today: string): Obligation[] {
   const [y, m, d] = today.split("-").map(Number);
-  // dia 20: DAS e relatório do mês anterior; se já passou, o do mês seguinte
-  const [dy, dm] = d <= 20 ? [y, m] : m === 12 ? [y + 1, 1] : [y, m + 1];
+  // dia 20 (ou o próximo dia útil): DAS e relatório do mês anterior; se já passou, o do mês seguinte
+  const thisMonth = nextBusinessDay(`${y}-${pad(m)}-20`);
+  const [dy, dm] = today <= thisMonth ? [y, m] : m === 12 ? [y + 1, 1] : [y, m + 1];
   const due20 = `${dy}-${pad(dm)}-20`;
+  const dasDue = nextBusinessDay(due20);
   const prevIdx = (dm + 10) % 12; // índice do mês anterior ao do vencimento
   const prevName = MONTH_NAMES[prevIdx];
   // DASN-SIMEI: 31/05 (referente ao ano anterior); depois de maio, o do ano seguinte
   const dasnYear = m < 5 || (m === 5 && d <= 31) ? y : y + 1;
   const dasnDue = `${dasnYear}-05-31`;
   const list: Obligation[] = [
-    { key: "das", title: "Pagar o DAS", due: due20, daysLeft: daysBetween(today, due20), detail: `Referente a ${prevName}. Vence todo dia 20 (se cair em fim de semana ou feriado, vai para o próximo dia útil).` },
+    { key: "das", title: "Pagar o DAS", due: dasDue, daysLeft: daysBetween(today, dasDue), detail: `Referente a ${prevName}. Vence dia 20${dasDue !== due20 ? "; neste mês o dia 20 não é útil, então passa para a data ao lado" : " (ou no próximo dia útil)"}. Feriado da sua cidade não entra na conta.` },
     { key: "relatorio", title: "Relatório mensal de receitas brutas", due: due20, daysLeft: daysBetween(today, due20), detail: `Registro do faturamento de ${prevName}. Prazo: até o dia 20 do mês seguinte.` },
     { key: "dasn", title: "Declaração anual (DASN-SIMEI)", due: dasnDue, daysLeft: daysBetween(today, dasnDue), detail: `Informa o faturamento de ${dasnYear - 1}. Prazo: 31 de maio. É obrigatória mesmo sem faturamento.` },
   ];
