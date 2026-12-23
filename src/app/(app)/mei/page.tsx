@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, CalendarClock, FileText, Users, ClipboardCheck, Calculator, Truck, Package, FileCheck, Receipt } from "lucide-react";
+import { AlertTriangle, CalendarClock, FileText, Users, ClipboardCheck, Calculator, Truck, Package, FileCheck, Receipt, ShieldCheck } from "lucide-react";
 import { useSupabase } from "@/lib/useSupabase";
 import { useUsageType } from "@/lib/useUsageType";
 import { brl, formatDateBR, parseMoney, todayISO } from "@/lib/format";
 import type { CnpjData } from "@/lib/cnpj";
+import { useIsAdmin } from "@/lib/useIsAdmin";
 import {
   ACTIVITY_LABEL, EMPTY_SUMMARY, MEI_DEFAULT_LIMIT, dasDueDate, limitForYear, limitStatus, meiCeiling, meiObligations, monthlySeries, planLimit, profitSummary,
   projectYearRevenue, reportMonthFor, toSummary, type MeiActivity, type YearSummary,
@@ -28,6 +29,7 @@ const MONTH_FULL = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", 
 export default function MeiPage() {
   const { supabase, userId, ready } = useSupabase();
   const { usage, isMei } = useUsageType();
+  const isAdmin = useIsAdmin();
   const today = todayISO();
   const thisYear = Number(today.slice(0, 4));
   const [year, setYear] = useState(thisYear);
@@ -187,6 +189,14 @@ export default function MeiPage() {
             <p className="text-sm text-gray-500 mt-1">Teto novo do MEI e o que muda na nota fiscal em 2027.</p>
           </Card>
         </Link>
+        {isAdmin && (
+          <Link href="/mei/certificado" className="block">
+            <Card className="h-full hover:shadow-lg transition-shadow">
+              <p className="font-extrabold flex items-center gap-2"><ShieldCheck size={18} /> Certificado digital</p>
+              <p className="text-sm text-gray-500 mt-1">Cofre do e-CNPJ A1 para assinar notas. Em construção: só o dono vê.</p>
+            </Card>
+          </Link>
+        )}
         <Link href="/mei/clientes" className="block">
           <Card className="h-full hover:shadow-lg transition-shadow">
             <p className="font-extrabold flex items-center gap-2"><Users size={18} /> Clientes e a receber</p>

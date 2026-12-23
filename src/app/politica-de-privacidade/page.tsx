@@ -17,6 +17,7 @@ export default function PrivacidadePage() {
       <ul>
         <li><strong>Cadastro:</strong> nome, e-mail e, se você escolher colocar, telefone e foto do perfil. O login pode ser feito com a Apple ou com o Google.</li>
         <li><strong>Dados financeiros que você registra:</strong> lançamentos, categorias, contas, cartões, contas a pagar, limites, objetivos, dívidas, investimentos, arquivos que você importa, imagens que você escolhe para os selos de contas e cartões e, se usar o Motorista, seus veículos (nome, placa e foto, se você colocar), turnos de trabalho (horários, km rodados, ganhos por plataforma e gastos) e gastos com mecânica; e, se usar o Supermercado, sua lista de compras e as fotos de notas fiscais que você enviar para leitura.</li>
+        <li><strong>Dados da empresa, se você usar o Pacote MEI:</strong> nome, CNPJ, atividade, data de abertura e endereço da empresa, e os clientes, fornecedores, produtos e recibos que você cadastrar.</li>
         <li><strong>Conversas com a Jaki:</strong> o texto que você escreve no Chat da Jaki, dentro do app, e as respostas.</li>
         <li><strong>Lançamento por voz:</strong> ao tocar no microfone, a sua voz vira texto pelo reconhecimento de fala do seu aparelho ou navegador e o Jakash recebe só o texto. O áudio não é gravado nem guardado por nós. Só em navegadores sem reconhecimento de fala, um áudio de até 20 segundos é enviado para ser transcrito e descartado em seguida.</li>
         <li><strong>Assinatura:</strong> plano (Mensal ou Anual), status e datas da assinatura e o identificador da compra na App Store, que a Apple nos informa. O pagamento é feito à Apple: o Jakash <strong>não recebe nem guarda dados do seu cartão</strong>.</li>
@@ -43,6 +44,7 @@ export default function PrivacidadePage() {
         <li><strong>Supabase:</strong> banco de dados e autenticação.</li>
         <li><strong>Vercel:</strong> hospedagem do site e do aplicativo.</li>
         <li><strong>OpenAI:</strong> respostas do Chat da Jaki e leitura de arquivos importados e de fotos de notas fiscais pela inteligência artificial, frases do lançamento por voz que o app não conseguiu entender sozinho, transcrição de áudio nos navegadores sem reconhecimento de fala e redação da explicação do plano de dívidas (ela recebe valores e nomes das dívidas que você cadastrou, nunca CPF).</li>
+        <li><strong>BrasilAPI:</strong> consulta dos dados públicos da empresa, só quando você toca em &quot;Buscar dados pelo CNPJ&quot; (ela recebe o CNPJ digitado).</li>
         <li><strong>Resend:</strong> envio de e-mails do serviço.</li>
         <li><strong>WhatsApp (Meta):</strong> só se você optar por falar com o suporte pelo WhatsApp. O Jakash não envia mensagens pelo WhatsApp; a conversa que você abre por lá segue as regras da Meta.</li>
         <li><strong>Google:</strong> login com o Google, se você escolher essa opção.</li>

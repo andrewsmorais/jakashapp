@@ -18,6 +18,7 @@
     "test:suppliers": "tsx --tsconfig tsconfig.json tests/mei-suppliers.test.ts",
     "test:nota": "tsx --tsconfig tsconfig.json tests/mei-nota.test.ts",
     "test:security": "tsx --tsconfig tsconfig.json tests/security-fixes.test.ts",
+    "test:cert": "tsx --tsconfig tsconfig.json tests/cert-vault.test.ts",
     "test:cnpj": "tsx --tsconfig tsconfig.json tests/cnpj.test.ts",
     "test:impostos": "tsx --tsconfig tsconfig.json tests/impostos-juros.test.ts",
     "test:access": "tsx --tsconfig tsconfig.json tests/access-grants.test.ts"
@@ -45,6 +46,7 @@
     "lucide-react": "^1.52.0",
     "next": "^15.5.28",
     "next-themes": "^0.4.6",
+    "node-forge": "^1.4.5",
     "openai": "^7.30.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
@@ -61,6 +63,7 @@
     "@capacitor/assets": "^3.0.5",
     "@capacitor/cli": "^8.5.3",
     "@types/node": "^20",
+    "@types/node-forge": "^1.3.14",
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

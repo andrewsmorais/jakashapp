@@ -1,5 +1,6 @@
 # Testes
 
+- `npm run test:cert` — cofre do certificado A1: leitura do .pfx (formato novo e antigo), recusas (senha, vencido, fora da ICP-Brasil, e-CPF) e criptografia. Precisa do `openssl` instalado. Não usa rede nem banco.
 - `npm run test:cnpj` — leitura da consulta de CNPJ e escolha da atividade pelo CNAE. Não usa rede.
 - `npm run test:impostos` — calculadora do Simples Nacional (anexos, faixas, Fator R), DAS do MEI e painel de juros. Não usa rede nem banco.
 - `npm run test:ios` (= `npx tsx --tsconfig tsconfig.json tests/ios-app.test.ts`) — leitura do JWS da Apple, estado da assinatura -> perfil,
