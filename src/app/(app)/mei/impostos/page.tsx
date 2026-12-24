@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { BackTitle, Card, ErrorNote, Label, inputCls } from "@/components/ui/page";
 import { TaxMeter } from "@/components/mei/TaxMeter";
@@ -25,6 +26,12 @@ export default function ImpostosPage() {
           <DasBox t={data} />
           <Compare t={data} />
           <Calculator t={data} />
+          <Link href="/mei/ibs-cbs" className="block">
+            <Card className="hover:shadow-lg transition-shadow">
+              <p className="font-extrabold">Simples em 2027: IBS e CBS dentro ou fora do DAS?</p>
+              <p className="text-sm text-gray-500 mt-1">Compare o imposto e o crédito dos seus clientes nas duas opções. Para ME e EPP (o MEI não escolhe).</p>
+            </Card>
+          </Link>
         </>
       )}
       <p className="text-xs text-gray-400">

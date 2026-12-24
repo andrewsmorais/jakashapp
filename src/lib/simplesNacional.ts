@@ -4,7 +4,9 @@
 // com Conta Azul, Agilize e Contabilivre). Alíquota efetiva = (RBT12 × alíquota nominal − parcela a deduzir) ÷ RBT12.
 // Fator R = folha de salários dos últimos 12 meses (inclui pró-labore e encargos) ÷ RBT12: ≥ 28% vai para o Anexo III, senão Anexo V.
 // Não cobre: sublimite de R$ 3,6 milhões (ICMS e ISS pagos fora do DAS), receitas com ICMS-ST ou monofásico, exportação,
-// nem a partilha do IBS/CBS que entra no DAS a partir de 2027. Esses casos aparecem como aviso.
+// nem a partilha do IBS/CBS que entra no DAS a partir de 2027 (essa fica em ibsCbs.ts). Esses casos aparecem como aviso.
+// A partir de 2027 (LC 214/2025, Anexos XVIII a XXII, vigência 2027 e 2028) só muda a alíquota nominal da 6ª faixa:
+// I 18,9%, II 29,9%, III e IV 32,9%, V 30,4%. Para 2029 em diante, conferir de novo.
 
 export type Anexo = "I" | "II" | "III" | "IV" | "V";
 export type Faixa = { ate: number; aliquota: number; deduzir: number };
@@ -34,21 +36,30 @@ export const ATIVIDADE_LABEL: Record<AtividadeSimples, string> = {
   fator_r: "TI, engenharia, consultoria, publicidade... (Anexo III ou V, pelo Fator R)",
 };
 
+const SEXTA_2027: Record<Anexo, number> = { I: 0.189, II: 0.299, III: 0.329, IV: 0.329, V: 0.304 };
+const anoAtual = () => Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric" }).format(new Date()));
+
+/** Faixas do anexo no ano (só a 6ª faixa muda a partir de 2027). */
+export function faixasDoAno(anexo: Anexo, ano: number = anoAtual()): Faixa[] {
+  const f = ANEXOS[anexo].faixas;
+  return ano >= 2027 ? [...f.slice(0, 5), { ...f[5], aliquota: SEXTA_2027[anexo] }] : f;
+}
+
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const pos = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0);
 
 /** Faixa (1 a 6) e dados da tabela para a receita dos últimos 12 meses. Acima do teto, usa a 6ª faixa e marca `foraDoSimples`. */
-export function faixaPara(anexo: Anexo, rbt12: number): { numero: number; faixa: Faixa; foraDoSimples: boolean } {
+export function faixaPara(anexo: Anexo, rbt12: number, ano?: number): { numero: number; faixa: Faixa; foraDoSimples: boolean } {
   const r = pos(rbt12);
-  const faixas = ANEXOS[anexo].faixas;
+  const faixas = faixasDoAno(anexo, ano);
   const i = faixas.findIndex((f) => r <= f.ate);
   return i === -1 ? { numero: 6, faixa: faixas[5], foraDoSimples: true } : { numero: i + 1, faixa: faixas[i], foraDoSimples: false };
 }
 
 /** Alíquota efetiva (decimal). Na 1ª faixa (ou sem receita) é a própria alíquota nominal. */
-export function aliquotaEfetiva(anexo: Anexo, rbt12: number): number {
+export function aliquotaEfetiva(anexo: Anexo, rbt12: number, ano?: number): number {
   const r = pos(rbt12);
-  const { faixa } = faixaPara(anexo, r);
+  const { faixa } = faixaPara(anexo, r, ano);
   if (r === 0) return faixa.aliquota;
   return Math.max((r * faixa.aliquota - faixa.deduzir) / r, 0);
 }
@@ -93,13 +104,13 @@ export type ResultadoSimples = {
 };
 
 /** Imposto do mês no Simples Nacional. */
-export function calcularSimples(input: { atividade: AtividadeSimples; rbt12: number; receitaMes: number; folha12?: number }): ResultadoSimples {
+export function calcularSimples(input: { atividade: AtividadeSimples; rbt12: number; receitaMes: number; folha12?: number; ano?: number }): ResultadoSimples {
   const rbt12 = pos(input.rbt12);
   const receitaMes = pos(input.receitaMes);
   const fator = input.atividade === "fator_r" ? fatorR(input.folha12 ?? 0, rbt12) : null;
   const anexo = anexoDaAtividade(input.atividade, fator);
-  const fx = faixaPara(anexo, rbt12);
-  const ef = aliquotaEfetiva(anexo, rbt12);
+  const fx = faixaPara(anexo, rbt12, input.ano);
+  const ef = aliquotaEfetiva(anexo, rbt12, input.ano);
   const impostoMes = r2(receitaMes * ef);
 
   const avisos: string[] = [];
@@ -110,7 +121,7 @@ export function calcularSimples(input: { atividade: AtividadeSimples; rbt12: num
   let dicaFatorR: ResultadoSimples["dicaFatorR"] = null;
   if (input.atividade === "fator_r" && anexo === "V" && rbt12 > 0) {
     const folhaNecessaria = r2(rbt12 * FATOR_R_MIN);
-    const impostoNoIII = r2(receitaMes * aliquotaEfetiva("III", rbt12));
+    const impostoNoIII = r2(receitaMes * aliquotaEfetiva("III", rbt12, input.ano));
     dicaFatorR = { folhaNecessaria, faltaFolha: r2(Math.max(folhaNecessaria - pos(input.folha12 ?? 0), 0)), impostoNoIII, economiaMes: r2(impostoMes - impostoNoIII) };
   }
 
